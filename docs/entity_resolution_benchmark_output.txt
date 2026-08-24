@@ -1,0 +1,20 @@
+generated 50,000 true entities, 200,000 source records across 4 systems in 18.40s
+  wms: 70,000 records
+  erp: 60,000 records
+  utility: 40,000 records
+  insurance: 30,000 records
+
+blocking (DuckDB, state+zip3 union state+street-number): 1,584,777 candidate pairs in 0.97s (naive all-pairs would be 19,999,900,000, a 12,620x reduction)
+scored 1,584,777 candidate pairs in 18.37s
+clustered into 49,394 predicted entities in 0.60s (true entity count seeded: 50,000)
+
+=== entity resolution result ===
+true match pairs (ground truth):      400,355
+predicted match pairs:                 400,327
+true positive pairs:                   399,264
+false positive pairs:                  1,063
+false negative pairs:                  1,091
+PRECISION: 99.73%
+RECALL:    99.73%
+
+total wall time: 41.43s

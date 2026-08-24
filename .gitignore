@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+
+# virtual environment
+venv/
+
+# generated datasets (the 200,000-record evaluation set and any parquet
+# dumps from erdq.generator.save_dataset). Regenerate with:
+#   venv\Scripts\python -c "from erdq.generator import generate_dataset, save_dataset; e, r = generate_dataset(); save_dataset(e, r, 'data')"
+data/*.parquet
+data/*.csv
+data/*.duckdb
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

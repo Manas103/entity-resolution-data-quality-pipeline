@@ -1,0 +1,70 @@
+=== 31 seeded drift scenarios ===
+  [QUARANTINED] rename_wms_facility_id_to_facility_code                 (wms) -> wms: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_wms_storage_capacity_to_storage_sqft             (wms) -> wms: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_wms_city_to_facility_city                        (wms) -> wms: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_erp_facility_name_to_plant_name                  (erp) -> erp: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_erp_zip5_to_postal_code                          (erp) -> erp: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_erp_state_to_state_code                          (erp) -> erp: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_utility_street_address_to_address_line1          (utility) -> utility: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_utility_max_payload_to_payload_capacity          (utility) -> utility: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_insurance_city_to_city_name                      (insurance) -> insurance: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_insurance_entity_id_to_entity_ref                (insurance) -> insurance: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_insurance_facility_id_to_policy_facility_id      (insurance) -> insurance: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] retype_wms_storage_capacity_to_string                   (wms) -> wms: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_wms_zip5_to_int                                  (wms) -> wms: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_wms_max_payload_to_string                        (wms) -> wms: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_erp_max_payload_to_string                        (erp) -> erp: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_erp_entity_id_to_categorical                     (erp) -> erp: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_erp_storage_capacity_to_string                   (erp) -> erp: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_utility_storage_capacity_to_string               (utility) -> utility: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_utility_zip5_to_int                              (utility) -> utility: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_insurance_storage_capacity_to_string             (insurance) -> insurance: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_insurance_facility_id_to_categorical             (insurance) -> insurance: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] unitswap_wms_storage_capacity_sqft_to_sqm_0             (wms) -> wms: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_wms_max_payload_lbs_to_kg_1                    (wms) -> wms: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_erp_storage_capacity_sqm_to_sqft_2             (erp) -> erp: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_erp_max_payload_kg_to_lbs_3                    (erp) -> erp: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_utility_storage_capacity_sqft_to_sqm_4         (utility) -> utility: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_utility_max_payload_lbs_to_kg_5                (utility) -> utility: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_insurance_storage_capacity_sqft_to_sqm_6       (insurance) -> insurance: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_insurance_max_payload_lbs_to_kg_7              (insurance) -> insurance: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_wms_storage_capacity_sqft_to_sqm_8             (wms) -> wms: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_erp_storage_capacity_sqm_to_sqft_9             (erp) -> erp: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+
+quarantined 31 of 31 seeded drift scenarios
+  changed_type: 10/10
+  renamed_column: 11/11
+  unit_swap: 10/10
+
+=== 20 clean batches (false-hold check) ===
+  [     clean] clean_wms_0          (wms) -> wms: clean (400 rows)
+  [     clean] clean_wms_1          (wms) -> wms: clean (400 rows)
+  [     clean] clean_wms_2          (wms) -> wms: clean (400 rows)
+  [     clean] clean_wms_3          (wms) -> wms: clean (400 rows)
+  [     clean] clean_wms_4          (wms) -> wms: clean (400 rows)
+  [     clean] clean_erp_0          (erp) -> erp: clean (400 rows)
+  [     clean] clean_erp_1          (erp) -> erp: clean (400 rows)
+  [     clean] clean_erp_2          (erp) -> erp: clean (400 rows)
+  [     clean] clean_erp_3          (erp) -> erp: clean (400 rows)
+  [     clean] clean_erp_4          (erp) -> erp: clean (400 rows)
+  [     clean] clean_utility_0      (utility) -> utility: clean (400 rows)
+  [     clean] clean_utility_1      (utility) -> utility: clean (400 rows)
+  [     clean] clean_utility_2      (utility) -> utility: clean (400 rows)
+  [     clean] clean_utility_3      (utility) -> utility: clean (400 rows)
+  [     clean] clean_utility_4      (utility) -> utility: clean (400 rows)
+  [     clean] clean_insurance_0    (insurance) -> insurance: clean (400 rows)
+  [     clean] clean_insurance_1    (insurance) -> insurance: clean (400 rows)
+  [     clean] clean_insurance_2    (insurance) -> insurance: clean (400 rows)
+  [     clean] clean_insurance_3    (insurance) -> insurance: clean (400 rows)
+  [     clean] clean_insurance_4    (insurance) -> insurance: clean (400 rows)
+
+0 clean batches falsely held: PASS (0 of 20 clean batches held)
+
+=== routing invariant check (route_batches) ===
+total rows in:  20,400
+total rows out: 20,400 (stored: 8,000, quarantined batches: 31)
+invariant total_in == total_out: PASS
+
+=== summary ===
+QUARANTINED 31 OF 31 SEEDED SCHEMA DRIFTS
+FALSE HOLDS: 0
