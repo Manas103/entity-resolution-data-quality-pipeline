@@ -20,6 +20,8 @@ Three classes:
 
 from __future__ import annotations
 
+import re
+
 DIRECT_IDENTIFIER = "direct_identifier"
 QUASI_IDENTIFIER = "quasi_identifier"
 NON_PII = "non_pii"
@@ -38,6 +40,16 @@ PII_TAXONOMY: dict[str, str] = {
     "max_payload": NON_PII,
     "entity_id": NON_PII,
     "source_updated_at": NON_PII,
+    # Asset Protection Extension: the offender-side personal identifiers
+    # held (never merged) by erdq/held_resolution.py. Named distinctly from
+    # "contact_name"/"contact_phone" above (offender_* rather than
+    # contact_*) since these identify the offender the record is about, not
+    # a facility's point of contact; the distinction matters because a
+    # future column added under either prefix should not silently inherit
+    # the wrong classification.
+    "offender_name": DIRECT_IDENTIFIER,
+    "offender_dob": DIRECT_IDENTIFIER,
+    "offender_phone": DIRECT_IDENTIFIER,
 }
 
 
@@ -91,10 +103,27 @@ def mask_phone(value: str) -> str:
     return "".join(masked)
 
 
+def mask_dob(value: str) -> str:
+    """'08/23/1994' or '1994-08-23' -> '1994-**-**' (birth year kept, month
+    and day redacted). Malformed input (no recognizable 4-digit year) masks
+    to '****', the same fail-closed shape mask_email uses for input with
+    no '@'."""
+    if not value:
+        return value
+    text = str(value)
+    match = re.search(r"(?<!\d)(1[89]\d{2}|20\d{2})(?!\d)", text)
+    if not match:
+        return "****"
+    return f"{match.group(1)}-**-**"
+
+
 MASKERS = {
     "contact_name": mask_name,
     "contact_email": mask_email,
     "contact_phone": mask_phone,
+    "offender_name": mask_name,
+    "offender_dob": mask_dob,
+    "offender_phone": mask_phone,
 }
 
 

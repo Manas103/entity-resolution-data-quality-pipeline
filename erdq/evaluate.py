@@ -38,6 +38,46 @@ def predicted_pairs(cluster_map: dict[str, str]) -> set[tuple[str, str]]:
     return pairs
 
 
+def cluster_precision_recall(true_ids: pd.Series, pred_ids: pd.Series) -> dict:
+    """Pairwise precision/recall computed from a contingency table instead
+    of materialized pair sets.
+
+    true_pairs()/predicted_pairs() above build every pair explicitly, which
+    is fine at the facility side's cluster sizes but breaks (MemoryError)
+    the moment a clustering produces even one cluster in the tens of
+    thousands, which the offender-resolution extension's Findings entry
+    documents happening in practice on this synthetic dataset's small name
+    pool. The counting identity avoids ever forming a pair: for two
+    clusterings of the same n items, the number of pairs placed together by
+    both equals the sum, over every (true_cluster, predicted_cluster)
+    intersection, of C(|intersection|, 2). That sum is computed by grouping
+    records by (true_id, pred_id) and summing a closed-form combination
+    count per group, which is O(n) rather than O(n^2) regardless of how
+    large any single cluster is.
+    """
+
+    def comb2(n: int) -> int:
+        return n * (n - 1) // 2
+
+    df = pd.DataFrame({"true_id": true_ids.to_numpy(), "pred_id": pred_ids.to_numpy()})
+    tp = int(df.groupby(["true_id", "pred_id"]).size().map(comb2).sum())
+    true_pair_count = int(df.groupby("true_id").size().map(comb2).sum())
+    predicted_pair_count = int(df.groupby("pred_id").size().map(comb2).sum())
+    fp = predicted_pair_count - tp
+    fn = true_pair_count - tp
+    precision = tp / predicted_pair_count if predicted_pair_count else 1.0
+    recall = tp / true_pair_count if true_pair_count else 1.0
+    return {
+        "true_positive_pairs": tp,
+        "false_positive_pairs": fp,
+        "false_negative_pairs": fn,
+        "true_pair_count": true_pair_count,
+        "predicted_pair_count": predicted_pair_count,
+        "precision": precision,
+        "recall": recall,
+    }
+
+
 def precision_recall(
     true: set[tuple[str, str]], predicted: set[tuple[str, str]]
 ) -> dict:

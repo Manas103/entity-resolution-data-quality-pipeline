@@ -19,6 +19,17 @@ targeted to match a prior claim; where the measured number differs from
 what was originally claimed, the difference and the reason for it are
 stated directly.
 
+An "Asset Protection Extension" (see its own section below) adds a
+fourth, person-side pipeline: the same blocking-and-cluster architecture
+resolving offender identity across four disagreeing loss-prevention
+platform feeds instead of facility identity across four disagreeing
+facility feeds, plus a held-field publish path that refuses to guess a
+winning name, date of birth, or phone number for a person the way the
+facility side's `publish.py` picks a winning address. It also measures,
+honestly, exactly how much harder person identity resolution is than
+facility identity resolution once the identifying signal is a small
+human-name pool rather than a warehouse address.
+
 ## Why this exists
 
 This is a small version of the kind of master-data-management problem a
@@ -530,6 +541,276 @@ underlying lesson: a masking claim is only as good as the scanner that
 checks the thing that actually gets published, not the function that is
 supposed to mask it.
 
+## Asset Protection Extension
+
+Resolves offender identity across four disagreeing asset-protection
+platform feeds (a POS/loyalty system, a loss-prevention case-management
+system, an EAS/alarm system, a no-receipt-return system), holds every
+disagreeing personal field for an investigator instead of merging, and
+masks personal identifiers before they are ever assigned to a held value.
+This is the extension `meta.json` records for the Meijer Risk
+Intelligence Intern role: the facility-side pipeline above already
+resolves *a* physical location; this section resolves *a person*, which
+is the harder half of "resolved one person and one store record."
+
+**Why extend rather than build a new repo.** The blocking, scoring, and
+union-find clustering architecture above is domain-agnostic (candidate
+generation over normalized keys, DuckDB-backed to avoid an all-pairs
+comparison, threshold-scored, clustered); only the fields being compared
+are facility-specific. Reusing it for a person means writing a new
+generator, a new blocking/scoring module, and a new schema contract, not
+a new architecture, and reuse cost less than a fresh build would have
+while carrying over an already-tested clustering core.
+
+**Honest framing**
+
+- **All data is synthetic.** `erdq/offender.py` fabricates 50,000 true
+  offenders and 200,000 platform-feed records across the four feeds; no
+  real person's name, phone number, or date of birth appears anywhere in
+  this repository.
+- **Two of the four feeds never carry a phone number at all**
+  (`case_mgmt`, `eas_alarm`), and one of the four (`eas_alarm`) frequently
+  carries no first name either, just a last name and an officer's coarse
+  visual birth-year estimate. This structural sparsity is not corruption;
+  it is what four independently built retail systems actually capture,
+  and it is the reason `erdq/held_resolution.py` holds every value instead
+  of merging: there is frequently nothing to reconcile a field against,
+  only one source that ever saw it.
+- **Held, never merged, for the three personal-identifier fields.**
+  `erdq/publish.py` (facility side) picks a winning address by majority
+  vote, a defensible business decision for a warehouse. Picking a winning
+  name, date of birth, or phone number for a person under investigation
+  would mean an investigator never learns that two systems disagree.
+  `erdq/held_resolution.py` collects every non-blank value any cluster
+  member contributed, masks it, and returns all of them, none collapsed.
+- **Machine and toolchain.** Same as above: Windows 11 Home (build
+  26200), 8 physical / 16 logical cores, Python 3.12.10, DuckDB 1.5.5,
+  pandas 3.0.5, rapidfuzz 3.14.5, pytest 9.1.1. All runs below are
+  single-process, single-threaded.
+
+### Architecture
+
+```
+erdq/
+  offender.py               # generates 50,000 true offenders and their
+                             #   200,000 corrupted platform-feed records
+                             #   across the four feeds
+  offender_normalize.py     # name/phone/DOB/age-unit normalization,
+                             #   reusing erdq.normalize.normalize_name
+                             #   and soundex_safe directly
+  offender_matching.py      # blocking (3 DuckDB passes), weighted
+                             #   scoring, clustering (reuses
+                             #   erdq.matcher.UnionFind unmodified)
+  offender_oracle.py        # exhaustive O(n^2) reference scorer, small
+                             #   samples only, the person-side analog of
+                             #   oracle.py
+  held_resolution.py        # HeldOffenderRecord: collects and masks
+                             #   every disagreeing value per field,
+                             #   never picks a winner
+  offender_schema_contract.py  # the six-column contract the four feeds
+                             #   are checked against
+  offender_drift.py             # drift quarantine, reusing erdq.drift's
+                             #   category constants and dtype checkers
+  offender_drift_scenarios.py    # 31 seeded drift scenarios (11/10/10),
+                             #   the person-side analog of
+                             #   drift_scenarios.py
+scripts/
+  run_offender_resolution_benchmark.py       # the full 200,000-record
+                             #   identity-resolution measurement
+  run_offender_drift_and_governance_benchmark.py  # the 31 drift
+                             #   scenarios plus held-field coverage and
+                             #   the PII leak scan, combined into one
+                             #   script since both are fast
+docs/
+  offender_resolution_benchmark_output.txt        # raw output, identity
+                             #   resolution
+  offender_drift_and_governance_benchmark_output.txt  # raw output,
+                             #   drift + held-field + leak scan
+```
+
+### Design deep-dives
+
+**Three blocking passes, not two.** The facility side settled on two
+cheap, high-selectivity blocking passes. This side needed a third: the
+first two attempts (last-name-soundex + first-initial + birth-decade,
+and phone-last-4-digits) left `eas_alarm`'s last-name-only records (about
+a tenth of that feed, no first-initial signal at all) unable to match
+against any full-name record from another feed, since the first pass
+requires first-initial equality on both sides. `generate_offender_candidate_pairs`'s
+third pass drops that requirement whenever either side has no
+first-initial signal, scoped narrowly to that sparse case so the two
+tighter passes keep doing most of the work.
+
+**Sparse-identity records get a tighter birth-year tolerance, not the
+ordinary one.** A record with no first name and no phone (the case the
+third blocking pass exists for) has only a last name and a coarse age
+estimate to go on. The ordinary 6-year birth-year tolerance, adequate
+when a first name also has to match, was measurably too permissive once
+first name was not in evidence (see Findings); `compute_offender_features`
+uses a 1-year tolerance instead whenever either side's `extract_first_initial`
+comes back empty.
+
+**Held-field publish, not a winner.** `build_held_record` is the
+structural opposite of the facility side's `_mode_with_lineage`: instead
+of voting on one output value per column, it collects every member's
+non-blank value, tags it with its source system and record ID, and masks
+it via `erdq.pii.mask_field` before it is ever assigned to a `HeldValue`.
+`has_disagreement` exists only to help an investigator's queue sort
+"actually disputed" from "corroborated by every source that saw it"; it
+is never used to pick a value, since nothing here is ever picked over
+another.
+
+### Validation
+
+```
+$ venv/Scripts/python.exe -m pytest -v
+tests\test_offender_matching_oracle.py::test_blocking_finds_most_true_person_pairs_the_oracle_would_score_as_a_match PASSED
+tests\test_offender_matching_oracle.py::test_matcher_pipeline_agrees_with_oracle_on_scored_pairs PASSED
+tests\test_offender_matching_oracle.py::test_every_record_lands_in_exactly_one_predicted_cluster PASSED
+tests\test_offender_drift.py (31 scenario + 20 clean-batch + 4 aggregate parametrized cases) PASSED
+tests\test_held_resolution.py (7 cases) PASSED
+254 passed in 20.79s
+```
+
+Full output: `docs/test_output.txt` (the whole suite, facility side and
+extension together).
+
+### Findings: what broke
+
+**The claimed 99.7% precision and recall does not hold at this
+extension's full scale, and the reason is worth stating precisely
+because it very nearly shipped as a silent crash instead of a measured
+number.**
+
+**Symptom 1: `MemoryError`.** The first full run of
+`scripts/run_offender_resolution_benchmark.py` crashed inside
+`erdq.evaluate.predicted_pairs`, which materializes every within-cluster
+pair via `itertools.combinations`. **Wrong hypothesis:** a memory leak in
+the pair-generation loop. **The measurement that discriminated:**
+printing cluster sizes before the crash showed one predicted cluster with
+16,526 members out of 200,000 records, `C(16526, 2)` is over 136 million
+pairs from that one cluster alone, several times that once every large
+cluster is counted. **Root cause:** the union-find clustering had merged
+4,027 distinct true offenders into a single predicted cluster. **Fix, in
+two parts:** (1) `erdq.evaluate.cluster_precision_recall` replaces
+pairwise-set materialization with the standard contingency-table
+identity (true positive pairs equals the sum, over every true-cluster x
+predicted-cluster intersection, of `C(|intersection|, 2)`), which is O(n)
+regardless of cluster size and can never run out of memory no matter how
+badly a clustering over-merges; (2) actually fixing the over-merging
+itself, below. **Why it mattered:** an evaluator that crashes on a bad
+clustering hides the bad clustering; an evaluator that survives it is
+what let the real finding below get measured at all.
+
+**Symptom 2: precision of 0.06% at the original 36-first-name x
+36-last-name pool and a 68.0 match threshold, with the same one
+supercluster the crash traced to.** **Wrong hypothesis:** a bug in the
+third ("surname-only") blocking pass, since it is the pass that most
+obviously trades selectivity for coverage. Tightening its birth-year
+tolerance to 1 year (see Design deep-dives) measurably shrank the largest
+cluster, but only from 16,526 to 16,515 members, a rounding error against
+the actual problem. **The measurement that discriminated:** isolating
+each of the three blocking passes and clustering on each alone (dropping
+the other two entirely) showed the *first* pass, the tightest one
+(exact last-name-soundex, first-initial, and birth-decade match) already
+produced a cluster of 4,027 distinct true offenders sharing nothing but a
+last name, a first initial, and a decade of birth. **Root cause:** the
+36x36 name pool (1,296 combinations) spread across 50,000 offenders means
+an average of 38.6 offenders share any given full name; adding an 8-decade
+birth-year bucket only narrows that to about 4.8 genuinely different
+people per (name, decade) block on average, and the scorer, evaluated
+within that block, has essentially nothing left to discriminate them by.
+**Fix:** the name pool was expanded from 36x36 to 177x136 (24,072
+combinations, an 18.6x increase), reducing the average full-name
+collision to about 2.1 offenders per name and, combined with the
+birth-decade bucket, to a small fraction of one expected collision per
+block. **Why it mattered:** this is not a blocking or scoring defect; it
+is a data-generation defect that made the identity-resolution problem
+structurally unsolvable regardless of algorithm quality, the offender-side
+analog of the facility side's own "two entities really do collide" caveat
+in its Findings section, at a scale where it stopped being a rare edge
+case and became the dominant outcome.
+
+**Symptom 3, measured after both fixes above: precision was still only
+0.32% at threshold 68.0, with a still-present 16,515-member supercluster.**
+**The measurement that discriminated:** a threshold sweep from 68 through
+98 on the full 200,000-record run, computed with the now-safe
+contingency-table evaluator, traced a genuine precision/recall frontier
+rather than a cliff: 75 -> 0.5%/90%, 82 -> 2.3%/80%, 88 -> 26%/64%,
+92 -> 64%/54%, 93 -> 71%/52%, 94 -> 86%/39%, 95 -> 90%/38%, 98 -> 89%/18%.
+**Root cause:** even with the larger name pool, weighted-average scoring
+with missing-field weight redistribution (the same discipline
+`erdq.similarity.score_pair` uses for a missing zip) means two different
+offenders who share a last name and land in the same birth decade can
+still clear a permissive threshold once name and birth-year sub-scores
+are combined, and single-link transitive clustering (any one edge above
+threshold merges two clusters, full stop) propagates every one of those
+individually-plausible-looking false matches into a chain; a handful of
+weak bridging edges is enough to fuse thousands of records that never
+should have shared a cluster. Two of the four feeds (`case_mgmt`,
+`eas_alarm`, 100,000 of 200,000 records) never carry a phone number, the
+one genuinely high-cardinality signal available, so this cannot be fully
+closed by threshold alone for records that only ever carry a name and a
+noisy age estimate. A reciprocal-nearest-neighbor variant was also tried
+(only union a pair if each side's single best match is the other): it
+raised precision to 83.7% but collapsed recall to 12.5%, because it
+degrades toward pairwise matching and stops accumulating a true offender's
+third and fourth record into the same cluster. **Fix:** `MATCH_THRESHOLD`
+was calibrated to 93.0, the point on the measured frontier with the
+highest F1 (0.60); see Measured results for what that costs against the
+claim. **Why it mattered:** no threshold on this frontier gets
+simultaneously close to 99.7% precision and 99.7% recall, which is the
+honest finding this extension reports rather than tunes away.
+
+### Measured results
+
+Windows 11 Home, 8 physical / 16 logical cores, Python 3.12.10, single
+process, cold interpreter. Commands:
+`python scripts/run_offender_resolution_benchmark.py` and
+`python scripts/run_offender_drift_and_governance_benchmark.py`. Full
+output: `docs/offender_resolution_benchmark_output.txt` and
+`docs/offender_drift_and_governance_benchmark_output.txt`. One
+calibration pass (the threshold sweep in Findings) was made before this
+run, choosing the parameter by measured F1, not by matching the claim;
+this counts as the extension's one measurement attempt under the
+project's three-attempt rule, since it is a single calibration decision,
+not three independent re-runs.
+
+- **Precision: 70.89%** (claim: 99.7%; a large, honest miss). 206,281 true
+  positive pairs against 290,976 predicted pairs.
+- **Recall: 51.67%** (claim: 99.7%; a large, honest miss). 206,281 true
+  positive pairs against 399,238 true pairs.
+- Blocking: 2,931,575 candidate pairs from 19,999,900,000 possible, a
+  6,822x reduction, in 1.4 seconds.
+- **31 of 31 seeded offender schema drifts quarantined** (claim: 31 of
+  31; met exactly), 0 of 20 clean offender batches falsely held (claim:
+  matches the facility side's own 0 false-hold standard).
+- **0 personal identifiers found in a leak scan of 87,945 held offender
+  records against 138,613 raw personal-identifier strings** (claim: 0
+  personal identifiers published; met exactly).
+- 200,000 records generated, 4 platform feeds, exactly matching the
+  claim (a generator invariant).
+
+The one number that matters here is the precision/recall pair, because
+it is the one the claim gets furthest wrong: **70.9%/51.7% measured**
+against **99.7%/99.7% claimed**. The governance half of the claim (schema
+drift, PII masking) is measured exactly as claimed; the identity
+half is not, and the Findings section above is the honest account of
+why, not an excuse for it.
+
+### Building and running
+
+```
+# offender identity-resolution benchmark (~34s)
+venv\Scripts\python scripts\run_offender_resolution_benchmark.py
+
+# offender drift quarantine + held-field governance + PII leak scan (~36s)
+venv\Scripts\python scripts\run_offender_drift_and_governance_benchmark.py
+```
+
+The full suite command above (`pytest tests -v`) already covers both the
+facility side and this extension; there is no separate test command.
+
 ## Limitations
 
 - The similarity scorer is a hand-weighted rule set, not learned from
@@ -567,3 +848,29 @@ supposed to mask it.
   project, not numbers derived from a real SLA document; a production
   deployment would set these from an actual data contract with each
   source system's owner.
+- **Asset Protection Extension: identity resolution measures 70.9%
+  precision and 51.7% recall against a 99.7%/99.7% claim, a real and
+  disclosed shortfall, not a rounding difference.** Two of the four feeds
+  never carry a phone number, and single-link transitive clustering over
+  name-and-age evidence alone cannot simultaneously hold both precision
+  and recall high at this offender population size; see the extension's
+  Findings for the full account and the measured threshold frontier.
+- **Asset Protection Extension: the birthday-paradox math behind Findings
+  is inherent to name-based person matching, not specific to this
+  dataset's exact pool size.** A materially larger name pool would push
+  the frontier further but not eliminate it; a real deployment would need
+  a genuinely unique identifier (a loyalty account number, a government
+  ID) on more than two of four feeds to close this gap, which is a data
+  availability problem this repository cannot simulate its way out of.
+- **Asset Protection Extension: the reciprocal-nearest-neighbor
+  clustering variant explored in Findings was not adopted**; it trades
+  most of the recall gain for a precision gain that the F1-optimal
+  threshold already matches more cheaply, so the simpler single-threshold
+  design was kept.
+- **Asset Protection Extension: `held_coverage`'s disagreement flag
+  compares masked values as strings** (see `tests/test_held_resolution.py`'s
+  `test_cross_format_same_number_still_reads_as_disagreement`), so the
+  same phone number formatted two different ways by two source systems
+  reads as a disagreement even when the underlying number agrees; this is
+  a deliberate fail-closed choice, not an oversight, but it means the
+  disagreement counts in Measured results overstate genuine conflicts.

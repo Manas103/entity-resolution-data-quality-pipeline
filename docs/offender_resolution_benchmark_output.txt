@@ -1,0 +1,20 @@
+generated 50,000 true offenders, 200,000 platform-feed records across 4 systems in 8.55s
+  pos_loyalty: 70,000 records
+  case_mgmt: 60,000 records
+  eas_alarm: 40,000 records
+  return_auth: 30,000 records
+
+blocking (DuckDB, last-name-soundex+initial+birth-decade, phone-last4, surname-only fallback): 2,931,575 candidate pairs in 1.41s (naive all-pairs would be 19,999,900,000, a 6,822x reduction)
+scored 2,931,575 candidate pairs in 22.67s
+clustered into 87,945 predicted offenders in 0.36s (true offender count seeded: 50,000)
+
+=== offender resolution result ===
+true match pairs (ground truth):      399,238
+predicted match pairs:                 290,976
+true positive pairs:                   206,281
+false positive pairs:                  84,695
+false negative pairs:                  192,957
+PRECISION: 70.8928%
+RECALL:    51.6687%
+
+total wall time: 33.78s
