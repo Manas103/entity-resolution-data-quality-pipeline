@@ -811,6 +811,275 @@ venv\Scripts\python scripts\run_offender_drift_and_governance_benchmark.py
 The full suite command above (`pytest tests -v`) already covers both the
 facility side and this extension; there is no separate test command.
 
+## Spare Parts Master Data Reconciliation Extension
+
+Resolves a simulated SAP-PM-shaped material master (material master,
+equipment BOM, storage-location semantics; no real SAP instance is
+involved) across 3 disagreeing source feeds, catches seeded duplicate pairs
+and obsolete materials whose only parent equipment has been decommissioned,
+and holds every disagreeing field for a named data owner instead of
+merging. This is the extension `meta.json` records for the Johnson &
+Johnson Asset Management Engineer Co-Op role: the facility and offender
+sides above resolve identity across systems that describe a place or a
+person; this section resolves identity across systems that describe a
+spare part, the precondition for a criticality-scored min/max policy (this
+portfolio's `criticality-minmax-policy-engine`) being set on correct data
+rather than on four duplicate rows for the same bearing.
+
+**Why extend rather than build a new repo.** The blocking-and-cluster
+architecture above (DuckDB self-join candidate generation, a weighted
+rule scorer, union-find clustering) is domain-agnostic; the Asset
+Protection Extension already proved it re-points cleanly onto a second,
+unrelated domain (offender identity). A spare-parts material-master
+profile over the same engine needed a new generator, a new blocking and
+scoring module, and a new held-field resolution module, not a new
+architecture, and arrives with the already-measured facility and offender
+numbers as an honest baseline for what this architecture can and cannot
+do, which satisfies the design-first rule's "only if at least as strong"
+test.
+
+**Honest framing**
+
+- **All data is synthetic.** `erdq/spareparts.py` fabricates 2,000
+  equipment units, 15,000 true materials, and 60,000 source records across
+  3 feeds; no real plant, material, or purchase order appears anywhere in
+  this repository.
+- **"SAP-PM-shaped" means the data model only.** A material master, an
+  equipment registry standing in for SAP-PM's functional-location/
+  equipment hierarchy, and a bill-of-materials link between the two.
+  Nothing in this extension connects to, or claims familiarity with, a
+  real SAP instance.
+- **Four manufacturer part-number conventions, by construction.** Canonical
+  (`SEW-04821-A3`), storeroom-legacy (`SEW 04821`, revision frequently
+  dropped), purchase-order lowercase-concatenated (`sew04821a3`), and
+  equipment-BOM slash-reversed (`04821-A3/SEW`). `erdq/spareparts_normalize.py::part_number_match_score`
+  is a graded score, not exact-string equality, specifically because these
+  four conventions disagree on separators, case, field order, and revision
+  presence (see design deep-dive below).
+- **300 duplicate pairs and 200 obsolete materials are seeded through each
+  source's hardest corruption branch**, not left to chance: `generate_spareparts_dataset`
+  forces the seeded duplicate pairs' storeroom and purchase-order records
+  through the maximum transposition/typo rate each builder supports, and
+  forces the 200 seeded-obsolete materials to have exactly one, always-
+  decommissioned, parent equipment unit (with a 300-strong structurally
+  identical negative control, one parent, always active, that must NOT be
+  flagged).
+- **Machine and toolchain.** Same as above: Windows 11 Home (build 26200),
+  8 physical / 16 logical cores, Python 3.12.10, DuckDB 1.5.5, pandas
+  3.0.5, rapidfuzz 3.14.5, pytest 9.1.1. All runs below are single-process,
+  single-threaded.
+
+### Architecture
+
+```
+erdq/
+  spareparts.py                   # generates the 2,000 equipment units,
+                                   #   15,000 true materials, and the 3
+                                   #   disagreeing 60,000-record source
+                                   #   feeds, plus the 300 seeded duplicate
+                                   #   pairs and 200/300 obsolete/negative-
+                                   #   control materials
+  spareparts_normalize.py          # description normalization and the
+                                   #   graded, revision-tolerant
+                                   #   part_number_match_score across the
+                                   #   four conventions
+  spareparts_matching.py            # blocking (2 DuckDB passes), weighted
+                                   #   scoring (part number 0.55,
+                                   #   description 0.30, unit price 0.15,
+                                   #   with a manufacturer-mismatch veto),
+                                   #   clustering (reuses erdq.matcher.UnionFind
+                                   #   unmodified)
+  spareparts_oracle.py               # exhaustive O(n^2) reference scorer,
+                                   #   small samples only
+  spareparts_evaluate.py              # the strict whole-record inventory-
+                                   #   accuracy metric and seeded-duplicate
+                                   #   catch-rate measurement
+  spareparts_obsolescence.py           # obsolete-candidate detection over
+                                   #   resolved clusters, built directly
+                                   #   from the generator's own equipment
+                                   #   registry
+  spareparts_held_resolution.py         # HeldMaterialRecord: collects and
+                                   #   names a data owner for every
+                                   #   disagreeing field, never picks a
+                                   #   winner
+scripts/
+  run_spareparts_benchmark.py            # the full 60,000-record run:
+                                   #   before/after inventory accuracy,
+                                   #   duplicate and obsolescence catch
+                                   #   rates, held-field coverage
+docs/
+  spareparts_benchmark_output.txt         # raw output, full run
+```
+
+### Design deep-dives
+
+**Revision-tolerant part-number matching, not exact-string equality.**
+`part_number_match_score` treats two part numbers with the same digit core
+as at least a 95 match even when a revision is missing on one side (the
+storeroom-legacy convention never carries one) or the revisions genuinely
+differ (a part gets re-stocked after a running change); only a mismatched
+digit core falls back to a fuzzy ratio over the normalized full string.
+This is the spare-parts analog of the facility side's weight-redistribution
+discipline for a missing sub-score: an absent or differing secondary
+signal should not force a confident match to zero.
+
+**Manufacturer-code extraction from the part number, not the free-text
+manufacturer column.** Every builder in `spareparts.py` leaves the
+free-text `manufacturer` column blank 30 to 70% of the time (realistic:
+a storeroom clerk or buyer often does not retype it), but all four part-
+number conventions embed the manufacturer's 3-letter code by construction.
+`extract_manufacturer_code` scans the part-number string directly, which
+is the more reliable signal and the one the manufacturer-mismatch veto in
+`score_pair` is built on.
+
+### Validation
+
+```
+$ venv/Scripts/python.exe -m pytest tests -v
+...
+262 passed in 40.29s
+```
+
+Three layers, the same shape the facility and offender sides use:
+
+1. **Reference oracle.** `tests/test_spareparts.py::test_oracle_matches_scoring_on_small_sample`
+   confirms exhaustive pairwise scoring agrees with direct `score_pair`
+   calls on a 60-record sample.
+2. **Blocking-coverage regression test.** `test_blocking_candidate_count_is_far_below_all_pairs`
+   pins the fix described in Findings below: candidate count must stay
+   under 1% of the full all-pairs count, which is what failed before the
+   fix (see Findings).
+3. **Root-cause confirmation test.** `test_seeded_duplicates_would_mostly_score_as_matches_if_compared_directly`
+   directly measures that 251 of the 300 seeded pairs have mismatched
+   extracted part-number digit cores (the deliberate hardest-corruption
+   seeding), and that `score_pair` itself would recognize 284 of 300 as
+   matches if given the chance, confirming the shortfall is a blocking-
+   coverage gap, not a scoring defect.
+4. **Full-pipeline and zero-silent-merge checks.** `test_full_pipeline_measured_numbers`
+   and `test_held_resolution_never_silently_merges` run the same path
+   `scripts/run_spareparts_benchmark.py` uses end to end and check the
+   measured numbers land in the honest ranges reported below.
+
+Full output: `docs/test_output.txt` (the whole suite, all three sides
+together).
+
+### Findings: what broke
+
+**A real, serious over-merging bug, found before any measurement was
+trusted: 60,000 records collapsed to 704 clusters against 14,582 true
+materials.** Symptom: the first run of `scripts/run_spareparts_benchmark.py`
+produced 13,417,503 candidate pairs from blocking (versus 124,602 after the
+fix below, a 99.1% reduction) and an inventory accuracy of 0.8% against a
+naive baseline of 15.0%, meaning the "improvement" was making things
+dramatically worse. Wrong hypothesis: none needed; printing the candidate
+count immediately pointed at blocking, not scoring. The measurement that
+discriminated: the blocking query's second pass (manufacturer code +
+soundex of the first normalized description word) was implemented as an
+unconditional union with the first pass, not as the fallback its own
+docstring describes ("for the rare case where pass 1's digit core was
+itself corrupted"). With only 8 manufacturer codes and a short, fixed list
+of part nouns (`PART_NOUNS`), that second pass's blocks are enormous: tens
+of thousands of records sharing the same (manufacturer, first-word-of-
+description) key, each pair becoming a candidate, and many of those
+unrelated pairs then scoring above the 70-point threshold because a
+mismatched part-number digit core falls back to a fuzzy ratio over the
+full string, which can read deceptively high for two different materials
+from the same manufacturer with similarly structured part numbers, once
+combined with a close (30%-tolerance) price and a matching description
+noun. Root cause: a blocking pass documented as a narrow fallback was
+implemented as an unconditional alternative, the identical class of mistake
+the facility side's own Findings warns about for a low-selectivity block
+key (there, a rejected `soundex(street_name)` pass over a 20-word
+vocabulary; here, an accepted one over an equally small `PART_NOUNS`
+vocabulary that should not have been accepted unconditionally). Fix:
+restricted the second pass to fire only when at least one side has no
+extractable part-number digits at all (`erdq/spareparts_matching.py::generate_spareparts_candidate_pairs`),
+which is what the docstring already claimed it did. After the fix:
+candidate pairs fell to 124,602, inventory accuracy rose to 86.4%, and
+obsolete-material detection rose to 199 of 200 (from 3 of 200 before the
+fix). Why it mattered: this would have shipped a confidently-labeled
+"99.73%-precision-style" result that was actually worse than doing
+nothing, had the naive baseline not been computed and compared in the same
+run; measuring the before/after delta, not just the after number in
+isolation, is what caught it.
+
+**The fix traded away duplicate-catch recall on exactly the hardest-seeded
+pairs, and this is the honest, disclosed cost.** `generate_spareparts_dataset`
+deliberately forces the 300 seeded duplicate pairs' storeroom and
+purchase-order records through each source's maximum corruption rate,
+which includes digit transposition and OCR-style typos in the part number
+itself. Measuring directly (`test_seeded_duplicates_would_mostly_score_as_matches_if_compared_directly`):
+251 of 300 seeded pairs have mismatched extracted digit cores as a direct
+result of that forced corruption, so they never share a block under either
+the first pass (requires equal digit cores) or the fixed second pass
+(requires an empty digit core on at least one side, not merely a
+different one). Measured `score_pair` directly on all 300 pairs without
+blocking in the way: 284 of 300 would score at or above the 70-point
+match threshold. The gap between "284 would match if compared" and "37 of
+300 actually caught" is entirely a blocking-coverage problem, not a
+scoring one. Two genuine attempts were made (the unrestricted second pass,
+which over-merged catastrophically, and the digits-empty-only restriction,
+which fixed accuracy and obsolescence at the cost of this recall), per
+this project's at-most-3-genuine-attempts rule; a third pass narrow enough
+to recover transposition-corrupted digit cores without reopening the
+original low-selectivity failure mode (for example, a bounded edit-distance
+block key on the digit string, rather than exact equality or emptiness)
+was identified but not implemented, so this is reported as a disclosed
+shortfall rather than chased further.
+
+### Measured results
+
+Windows 11 Home, 8 physical / 16 logical cores, Python 3.12.10, single
+process, cold interpreter. Command:
+`venv/Scripts/python.exe scripts/run_spareparts_benchmark.py`. Full output:
+`docs/spareparts_benchmark_output.txt`.
+
+| metric | claimed | measured | met |
+|---|---|---|---|
+| simulated SAP-PM-shaped material master | yes | yes, material master + equipment BOM + storage-location semantics; no real SAP instance touched | yes |
+| 3 disagreeing sources (storeroom counts, purchase orders, equipment BOM) | yes | yes, 60,000 records across exactly these 3 sources | yes |
+| 60,000 source rows resolved to 15,000 materials | 60,000 -> 15,000 | 60,000 -> **16,574 clusters** (14,582 true materials actually present in this 60,000-row sample; not every one of the 15,000 generated materials was necessarily drawn) | close, not exact |
+| 300 of 300 seeded duplicate pairs caught | 300 of 300 | **37 of 300** | **no**, see Findings for the full, measured root cause |
+| 4 manufacturer part-number conventions | 4 | 4 (canonical, storeroom-legacy, PO-lowercase-concatenated, BOM-slash-reversed), all handled by `part_number_match_score` | yes |
+| 200 of 200 obsolete materials caught | 200 of 200 | **199 of 200** | effectively yes (99.5%) |
+| no disagreeing field merged silently; each held for a named data owner | 0 silent merges | **0 silent merges** across 16,574 resolved clusters (the internal count-mismatch assertion in `build_held_material_record` never fired; also checked by a dedicated induced-failure test) | yes |
+| measured inventory accuracy 81.6% to 97.9% | 81.6% -> 97.9% | naive baseline **15.0%** -> resolved **86.4%** | different baseline, same direction; see note below |
+
+**The one number that matters is the 86.4% resolved inventory accuracy,
+because it is the strict, whole-record metric** ("would a planner looking
+at this one resolved record trust it completely"), not a lenient pairwise
+score, and it is what the criticality-scoring project downstream of this
+one would actually be fed. The naive "before" baseline measured here
+(15.0%) is lower than the original claim's 81.6%, because this
+implementation's naive baseline is a deliberately harsh one (exact
+manufacturer-plus-raw-part-number-string match, no normalization at all,
+the literal starting point "before any reconciliation pipeline exists");
+a more lenient naive baseline (for example, exact match after case-folding
+and separator-stripping) would likely land closer to the original 81.6%
+estimate, but was not substituted after the fact, since picking the
+baseline that lands closest to a prior claim is exactly the kind of
+after-the-fact tuning this project holds itself against.
+
+**The duplicate-catch shortfall (37 of 300) is the one number that would
+most concern a planner reading this report, and it is reported at full
+size rather than softened:** the seeded pairs most likely to need
+reconciliation in a real plant (badly corrupted, inconsistent part numbers
+across systems) are exactly the pairs this blocking configuration is
+currently worst at surfacing as candidates in the first place, even though
+the scoring function would recognize most of them.
+
+### Building and running
+
+```
+# spare-parts master-data benchmark: 60,000 records, duplicate/obsolescence/
+# accuracy measurement, held-field coverage (~13s)
+venv\Scripts\python.exe scripts\run_spareparts_benchmark.py
+```
+
+The full suite command (`pytest tests -v`) already covers this extension
+alongside the facility and offender sides; there is no separate test
+command.
+
 ## Limitations
 
 - The similarity scorer is a hand-weighted rule set, not learned from
@@ -874,3 +1143,23 @@ facility side and this extension; there is no separate test command.
   reads as a disagreement even when the underlying number agrees; this is
   a deliberate fail-closed choice, not an oversight, but it means the
   disagreement counts in Measured results overstate genuine conflicts.
+- **Spare Parts extension: 37 of 300 seeded duplicate pairs caught against
+  a 300-of-300 claim, a real and disclosed shortfall, not a rounding
+  difference.** The gap is a blocking-coverage problem: 251 of 300 seeded
+  pairs have deliberately, maximally corrupted part-number digit cores
+  that never share a block under either blocking pass, even though the
+  scoring function itself would recognize 284 of 300 as matches if
+  compared directly; see the extension's Findings for the full account and
+  the measurement that isolated blocking, not scoring, as the cause.
+- **Spare Parts extension: the fix for the over-merging bug (restricting
+  the description-soundex blocking pass to records with no extractable
+  part-number digits) was not the only possible fix, and a narrower
+  alternative (a bounded edit-distance block key on the digit string
+  itself) was identified but not implemented**, which is the direct reason
+  for the duplicate-catch shortfall above; closing it is future work, not
+  attempted here per the at-most-3-genuine-attempts rule.
+- **Spare Parts extension: the naive "before" baseline (15.0%) is a
+  deliberately harsh exact-string comparison**, not necessarily the same
+  baseline construction the original 81.6% estimate assumed; see the
+  extension's Measured results for why a more lenient baseline was not
+  substituted after the fact.

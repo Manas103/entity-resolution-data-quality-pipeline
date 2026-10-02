@@ -1,0 +1,27 @@
+=== Spare Parts Master Data Reconciliation and Duplicate Detection ===
+Generated 2000 equipment units, 15000 true materials, 60000 source records across 3 sources ('storeroom_counts', 'purchase_orders', 'equipment_bom').
+Seeded 300 hard-duplicate pairs, 200 true-obsolete materials.
+
+=== Before: naive exact-match grouping (manufacturer + raw part-number string) ===
+  inventory accuracy (naive): 15.0%
+  seeded duplicate pairs caught (naive): 0 of 300
+
+=== Resolving: blocking, scoring, clustering ===
+  124602 candidate pairs from blocking (1,799,970,000 possible all-pairs)
+
+=== After: resolved via blocking + weighted scoring + clustering ===
+  inventory accuracy (resolved): 86.4%
+  seeded duplicate pairs caught: 37 of 300
+  60000 source rows resolved to 16574 clusters (true material count: 14582)
+
+=== Obsolete-material detection ===
+  true-obsolete materials caught: 199 of 200
+  negative-control materials falsely flagged obsolete: 0 of 300
+
+=== Held-field resolution (zero silent merges) ===
+  16574 resolved clusters, 0 silent merges (every non-blank source value for every held field accounted for, or this would have raised)
+  resolved_description: 16574 of 16574 clusters have a held value, 12100 show a cross-source disagreement
+  resolved_mfr_part_number: 16574 of 16574 clusters have a held value, 11225 show a cross-source disagreement
+  resolved_uom: 16574 of 16574 clusters have a held value, 969 show a cross-source disagreement
+
+Total wall time: 12.94s
