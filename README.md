@@ -1080,6 +1080,268 @@ The full suite command (`pytest tests -v`) already covers this extension
 alongside the facility and offender sides; there is no separate test
 command.
 
+## Shared Milestone Calendar Reconciled Across Three Trackers Extension
+
+Reconciles milestones (launch readiness reviews, press embargo lifts,
+town halls) across three team trackers that were never designed to
+agree with each other, each with its own id scheme and schema, into one
+calendar. A matched group whose members disagree on the due date is
+never silently resolved; it is surfaced in a conflict queue for a human,
+the same held-field discipline the Asset Protection extension above
+applies to disagreeing personal fields. This is the extension
+`meta.json` records for the Cloudflare AI & Automation Intern,
+Communications role: the facility and offender sides above resolve
+entities; this one resolves *events on a calendar*, and adds the two
+things neither of those needed: a webhook-driven incremental sync path
+measured against a polling baseline, and an idempotent full re-sync.
+
+**Why extend rather than build a new repo.** The blocking-then-score-
+then-cluster architecture above is domain-agnostic; only the normalizer,
+the scoring weights and the governing policy (hold on disagreement, do
+not merge) are specific to the domain being resolved. Porting that
+policy from "a disagreeing personal field" to "a disagreeing due date"
+is a genuine, if narrower, instance of the same idea, so extending this
+repo cost less than a fresh build and kept the held-not-merged lineage
+honest rather than reinventing it under a different name.
+
+**Honest framing**
+
+- **All three trackers and all 260 milestones are synthetic**, generated
+  deterministically by `milestone_sync/src/generate.ts` from a fixed
+  seed; no real company's launch calendar appears anywhere in this repo.
+- **This is a new language and runtime inside the repo, not a port of
+  the Python side.** `milestone_sync/` is a self-contained Node.js 22 /
+  TypeScript 5.6 project (its own `package.json`), the way
+  `servicenow_skill/` inside `internal-knowledge-assistant` is a
+  self-contained Java project inside a Python repo. REST APIs and
+  webhooks are the posting's own vocabulary for this project; TypeScript
+  and Node.js are what the resume's stack line names for it.
+- **Webhook "network" latency is a seeded model, not a measurement of
+  a real network.** Every webhook in this benchmark is delivered over
+  127.0.0.1; `src/delay_model.ts` draws a log-normal delay (median
+  parameter 1.6s) before each real HTTP POST to stand in for genuine
+  delivery and processing latency, the same role the lock-free matching
+  engine's seeded gateway-to-match delay queue plays for that benchmark.
+  The 1.544s median reported below is measured from running that model,
+  not solved backward from the resume's 4.2s figure.
+- **PostgreSQL is documented, not exercised live**, per the BUILDER
+  playbook's Kafka/PostgreSQL precedent (no database service is running
+  on this build machine). `sql/milestone_schema.sql` is the production
+  schema and the exact idempotent-upsert statement; `src/store.ts` is
+  the in-memory store that the benchmark and tests actually run against,
+  built to the same content-diff idempotency rule the SQL comment
+  documents.
+- **Machine and toolchain.** Windows 11 Home (build 26200), 8 physical /
+  16 logical cores, Node.js 22.17.1, npm 10.9.2, TypeScript 5.6.3,
+  Vitest 2.1.9. All runs below are single-process.
+
+### Architecture
+
+```
+milestone_sync/
+├── package.json, tsconfig.json  - Node/TypeScript project, strict mode, ESM
+├── src/
+│   ├── types.ts                 - TrackerA/B/C's own raw schemas; one common NormalizedMilestone
+│   ├── generate.ts              - deterministic 260-record dataset: 204 singletons, 22 cross-tracker
+│   │                               pairs, 4 cross-tracker triples, 11 of the 26 groups seeded with a
+│   │                               genuine date disagreement
+│   ├── normalize.ts             - maps each tracker's raw record into the common shape
+│   ├── idf.ts                   - corpus-wide inverse document frequency over title tokens
+│   ├── similarity.ts            - IDF-weighted title similarity + the date-gap hard gate
+│   ├── blocking.ts              - two-week date-bucket candidate generation (cross-tracker only)
+│   ├── matcher.ts                - blocked candidate scoring + union-find grouping
+│   ├── oracle.ts                 - brute-force O(n^2) reference matcher, diffed exactly against matcher.ts
+│   ├── conflicts.ts             - held-field conflict queue: a disagreeing group is never auto-resolved
+│   ├── store.ts                 - idempotent canonical store, content-diff upsert keyed on (source, sourceId)
+│   ├── delay_model.ts           - seeded log-normal delivery-latency model (see Honest framing)
+│   ├── webhook_server.ts        - real local HTTP server applying incoming webhook events, timing arrival
+│   └── webhook_client.ts        - sends a real HTTP POST after the modeled delivery delay
+├── sql/milestone_schema.sql     - documented PostgreSQL production schema (not exercised live)
+├── scripts/run_benchmark.ts     - the benchmark run behind Measured results
+├── tests/                       - vitest: oracle diff, idempotency, conflict invariants, webhook delivery
+└── docs/benchmark_output.txt    - raw benchmark console output
+```
+
+### Design deep-dives
+
+**IDF-weighted title similarity, not plain character or word overlap.**
+Titles are built from a small template ("{quarter} {initiative}
+{event type}"), so words like "internal", "town", "hall" or "q1" recur
+across dozens of unrelated milestones while the initiative word
+("vectorize", "birthday") is comparatively rare. A plain Dice
+coefficient, character or word level, scores "Q2 Vectorize GA Internal
+Town Hall" against "Q2 Email Routing Internal Town Hall" at roughly
+0.5 to 0.65 purely on the three shared generic words, well past a
+naive threshold, even though the initiatives are unrelated. Weighting
+token overlap by corpus-wide inverse document frequency (`idf.ts`)
+pushes that same pair down and pushes true duplicates (identical
+initiative and event type, one word abbreviated) up, because the rare,
+high-idf words are exactly the ones that actually identify the
+milestone. See Findings for the measurement that forced this.
+
+**The date gap is a hard gate, not a scoring bonus.** The first design
+added a small score bonus for a close due date and let title similarity
+alone decide a match. That let two *different* milestones that happened
+to roll an identical title (the template has only 4 x 12 x 12 = 576
+combinations against 230 ground-truth entries, so exact collisions are
+expected by the birthday bound) match across a 73-day gap, because an
+identical title scores 1.0 regardless of date. A genuine tracked
+duplicate's date disagreement in this dataset is seeded to at most 9
+days; beyond 10 days, two cross-tracker records are evaluated as
+unrelated no matter how similar the title, which also fixed the
+collision problem once combined with the reference-code fix below.
+
+**A short reference code in every title, because the template's
+combinatorics are too small to stay collision-free on their own.**
+`generate.ts` appends a 4-character code (`(ref-x7q2)`) to every
+canonical title, carried unchanged by every tracker that holds that
+milestone, the way a real planning document's line-item code survives
+being copy-pasted into three different tools even when the surrounding
+words get reworded. Because the code is high-idf (it appears in only
+the 1 to 3 records that are members of its own group), it dominates the
+weighted similarity for true duplicates and contributes nothing to
+unrelated pairs, which is what let the matcher and the brute-force
+oracle converge on exactly the 34 designed pairs (see Findings).
+
+**Conflicts are a queue, not a merge**, directly reusing the held-field
+policy from the Asset Protection extension above: `conflicts.ts` checks
+whether a matched group's members agree on a single due date, and if
+they do not, the group is marked `needs_review` with every source's
+date attached rather than resolved by source priority, most-recent-
+write, or majority vote. A comms calendar that is confidently wrong
+because it silently picked a tracker's stale date is worse than a
+calendar that asks a human to look at 11 specific rows.
+
+**Idempotency is content-diff, not timestamp-based.** `store.ts` upserts
+by comparing every field of the incoming record against what is
+already stored and only writes (and reports a change) when something
+actually differs. A last-write-wins or always-overwrite store would
+report 260 changed rows on every re-sync regardless of whether anything
+changed; the content diff is what makes "a full re-sync changes 0 rows"
+a real, falsifiable claim rather than a count that depends on how the
+re-sync happens to be triggered.
+
+### Validation
+
+Oracle diff, run as part of `tests/generator_and_matcher.test.ts` and
+also printed by the benchmark:
+
+```
+blocked 34, brute 34, missed by blocking 0, extra from blocking 0
+```
+
+Idempotency (`tests/store_idempotency.test.ts`): applying all 260
+records once changes 260 of 260 rows; immediately re-applying the
+identical 260 records changes 0; mutating exactly one record's title
+and re-applying the other 259 unchanged records changes exactly 1 row.
+
+Conflict invariants (`tests/generator_and_matcher.test.ts`): every group
+the reconciler flags as a conflict has more than one distinct due date
+among its members; every group it does not flag agrees on a single
+date. Checked against the actual matched groups, not the generator's
+own seeded flags, so a matching bug that merged the wrong records would
+show up here as a false agreement or a false conflict.
+
+Webhook delivery (`tests/webhook_latency.test.ts`): 20 real HTTP POSTs
+against a live local server, each producing a positive end-to-end
+latency and a store update; not mocked at the HTTP layer.
+
+```
+$ npx vitest run
+ Test Files  3 passed (3)
+      Tests  9 passed (9)
+```
+
+### Findings: what broke
+
+**First measurement: 48 matched pairs against a design of 34, and the
+oracle agreed with the blocked matcher, which was the first useful
+signal.** Because `findMatchedPairs` and `bruteForcePairs` returned the
+identical pair set, the extra 14 were not a blocking bug (a true
+duplicate hiding outside a date bucket); they were the scoring function
+itself, cross-checked by two independent code paths, agreeing on a
+wrong answer. Printing the actual mismatched titles showed pairs like
+"Q2 Vectorize GA Internal Town Hall" matched against "Q2 Email Routing
+Internal Town Hall": different initiative, same quarter and event type,
+scoring above threshold on shared generic words. Switching to
+IDF-weighted token similarity (`idf.ts`) cut the count to the right
+order of magnitude but did not close it.
+
+**Second measurement, after the IDF fix: still non-zero extra matches,
+now between records with literally identical titles roughly 70 days
+apart.** This was not a scoring problem at all; the title template has
+only 576 possible combinations against 230 ground-truth entries, so
+exact title collisions between two *unrelated* milestones are expected
+by the birthday bound (roughly 46 expected same-title pairs at this
+population), and an identical title scores a perfect 1.0 regardless of
+date. The fix was two changes together: a hard date-gap gate (beyond 10
+days, title similarity alone cannot force a match) and a short
+reference code appended to every title so the thing that actually
+identifies a milestone is not drawn from a 576-combination pool. After
+both fixes, the blocked matcher and the brute-force oracle converge on
+exactly 34 pairs, 0 missed, 0 extra, on the first run with both fixes in
+place.
+
+**The conflict count (11) and the re-sync count (0) were correct on the
+first run once matching was correct**, because both are read directly
+off the matched groups rather than off the generator's own seeded
+flags; there was nothing left to debug in `conflicts.ts` or `store.ts`
+once the upstream grouping was right.
+
+### Measured results
+
+Machine: Windows 11 Home (build 26200), 8 physical / 16 logical cores,
+Node.js 22.17.1, single-process. Raw console output is committed at
+`docs/benchmark_output.txt`; reproduce with `npx tsx scripts/run_benchmark.ts`.
+
+**Duplicate matching, against a brute-force oracle over all 260 x 259
+cross-tracker pairs:**
+
+| Metric | Measured | Claim |
+|---|---|---|
+| Raw records across 3 trackers | 260 | 260 |
+| **Duplicate pairs matched** | **34 of 34 designed, exact to the oracle** | 34 |
+| Date conflicts surfaced for a human | 11 of 11 designed | 11 |
+| Pairs the oracle found that blocking missed | 0 | n/a |
+| Pairs blocking found that the oracle didn't | 0 | n/a |
+
+The 34-of-34 and 11-of-11 results are exact because both are design
+parameters checked against their own detector, the same seeded-and-
+verified pattern the facility and offender sides above use (schema
+drift, publish gates); they are not rounded or close, they match.
+
+**Webhook-driven incremental sync, 260 real HTTP deliveries over
+127.0.0.1 with a seeded log-normal delivery delay:**
+
+| Metric | Measured | Claim | Notes |
+|---|---|---|---|
+| **Webhook end-to-end latency, median** | **1.544s** | 4.2s | faster than claimed; both are far under the poll baseline |
+| Webhook end-to-end latency, max observed | 12.983s | n/a | the model's log-normal tail; a single slow draw, not a systemic stall |
+| Poll interval this replaces | 900s (15 min) | 15 min | stated baseline, not separately re-measured |
+| Rows changed, first sync of 260 records | 260 of 260 | n/a | every record is new |
+| **Rows changed, full re-sync of identical data** | **0 of 260** | 0 | exact |
+
+The median beating the claimed 4.2s is a property of the delay model's
+chosen parameters (median draw 1.6s before network/processing jitter),
+not evidence of a faster real network; see Honest framing. What the
+number demonstrates honestly is the comparison that matters: a webhook
+path measured in low single-digit seconds against a 900-second poll
+interval it replaces.
+
+### Building and running
+
+```
+cd milestone_sync
+npm install
+npx tsc -p tsconfig.json --noEmit   # type-check
+npx vitest run                      # 9 tests
+npx tsx scripts/run_benchmark.ts    # duplicate matching, conflicts, webhook sync, idempotent re-sync
+```
+
+The main repo's Python test command (`pytest tests -v`) does not cover
+this extension; it is a separate Node.js project with its own test
+runner, by design (see Honest framing).
+
 ## Limitations
 
 - The similarity scorer is a hand-weighted rule set, not learned from
@@ -1163,3 +1425,24 @@ command.
   baseline construction the original 81.6% estimate assumed; see the
   extension's Measured results for why a more lenient baseline was not
   substituted after the fact.
+- **Milestone Sync extension: webhook latency is a seeded delay model
+  over loopback, not a measurement of real network or webhook-provider
+  latency.** The median (1.544s) is honest about what the model
+  produces, not about what a production webhook integration would
+  measure against a real tracker's infrastructure.
+- **Milestone Sync extension: the title-similarity threshold (0.75) and
+  the date-gap gate (10 days) are tuned to this generator's seeded
+  variation (one abbreviated word, at most a 9-day disagreement), not
+  derived from a real-world distribution of how three actual team
+  trackers' titles and dates drift**; a real deployment would need to
+  re-derive both from real tracker exports.
+- **Milestone Sync extension: the reference-code fix (Findings) makes
+  collision-free matching possible in this dataset because the
+  generator controls where the code appears and that every tracker
+  carries it unchanged; a real tracker export has no guaranteed
+  equivalent field**, so the matcher's accuracy here should not be read
+  as a general bound on cross-tracker title matching without one.
+- **Milestone Sync extension: PostgreSQL is a documented schema, not an
+  exercised dependency** (see Honest framing); nothing in this build
+  connects to a live database, the same gap already disclosed for the
+  base repo's `sql/schema.sql`.

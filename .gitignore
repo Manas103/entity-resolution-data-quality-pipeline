@@ -15,6 +15,10 @@ data/*.parquet
 data/*.csv
 data/*.duckdb
 
+# milestone_sync (Node/TypeScript extension)
+milestone_sync/node_modules/
+milestone_sync/dist/
+
 # editors / OS
 .vscode/
 .idea/

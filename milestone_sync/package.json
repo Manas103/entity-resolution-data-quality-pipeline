@@ -1,0 +1,19 @@
+{
+  "name": "milestone-sync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shared milestone calendar reconciled across three disagreeing team trackers, with webhook-driven incremental sync and an idempotent full re-sync.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "benchmark": "tsx scripts/run_benchmark.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4",
+    "tsx": "^4.19.1",
+    "@types/node": "^22.9.0"
+  }
+}
