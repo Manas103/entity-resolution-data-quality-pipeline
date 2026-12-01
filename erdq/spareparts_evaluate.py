@@ -1,5 +1,5 @@
 """Inventory-accuracy and duplicate-catch-rate measurement for the
-spare-parts extension.
+spare-parts material profile.
 
 "Inventory accuracy" here is a concrete, strict per-material metric: a
 true material counts as correctly resolved only if every one of its
@@ -7,7 +7,7 @@ member records across the three sources lands in exactly one predicted
 cluster, and that cluster contains no other material's records (a true
 material split across two predicted clusters, or two true materials
 merged into one, both count as wrong). This is deliberately stricter than
-the facility/offender sides' pairwise precision/recall, which gives
+the facility/person sides' pairwise precision/recall, which gives
 partial credit to a cluster that gets most, but not all, of a material's
 records right; inventory accuracy asks "would a planner looking at this
 one resolved record trust it completely," a whole-record question, not a

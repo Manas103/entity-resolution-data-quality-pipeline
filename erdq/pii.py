@@ -40,16 +40,16 @@ PII_TAXONOMY: dict[str, str] = {
     "max_payload": NON_PII,
     "entity_id": NON_PII,
     "source_updated_at": NON_PII,
-    # Asset Protection Extension: the offender-side personal identifiers
-    # held (never merged) by erdq/held_resolution.py. Named distinctly from
-    # "contact_name"/"contact_phone" above (offender_* rather than
-    # contact_*) since these identify the offender the record is about, not
+    # Person (customer) profile: the personal identifiers
+    # held (never merged) by erdq/person_held_resolution.py. Named distinctly from
+    # "contact_name"/"contact_phone" above (person_* rather than
+    # contact_*) since these identify the person the record is about, not
     # a facility's point of contact; the distinction matters because a
     # future column added under either prefix should not silently inherit
     # the wrong classification.
-    "offender_name": DIRECT_IDENTIFIER,
-    "offender_dob": DIRECT_IDENTIFIER,
-    "offender_phone": DIRECT_IDENTIFIER,
+    "person_name": DIRECT_IDENTIFIER,
+    "person_dob": DIRECT_IDENTIFIER,
+    "person_phone": DIRECT_IDENTIFIER,
 }
 
 
@@ -121,9 +121,9 @@ MASKERS = {
     "contact_name": mask_name,
     "contact_email": mask_email,
     "contact_phone": mask_phone,
-    "offender_name": mask_name,
-    "offender_dob": mask_dob,
-    "offender_phone": mask_phone,
+    "person_name": mask_name,
+    "person_dob": mask_dob,
+    "person_phone": mask_phone,
 }
 
 

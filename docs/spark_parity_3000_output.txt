@@ -1,0 +1,37 @@
+=== machine ===
+platform: Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35
+python: 3.10.12
+cpu: AMD Ryzen 7 7800X3D 8-Core Processor (12 logical CPUs visible)
+memory visible to this OS: 11.7 GiB
+
+generated 12,000 records in 0.72s
+
+=== python path ===
+blocking (DuckDB):    28,807 candidate pairs in 0.06s
+scoring:              0.28s
+clustering:           0.02s
+total:                0.36s
+
+=== spark path ===
+pyspark: 4.2.1
+spark: 4.2.1
+master: local[4]
+driver_memory: 4g
+shuffle_partitions: 8
+java: 21.0.13.0.3
+session startup:      3.13s
+load records:         1.82s
+blocking (Spark):     28,807 candidate pairs in 2.50s
+scoring:              1.70s
+clustering:           1.72s (3 label-propagation rounds)
+total (excl. startup): 7.75s
+
+=== parity ===
+candidate pairs: python 28,807, spark 28,807, only-python 0, only-spark 0 -> IDENTICAL
+scores: 28,807 pairs compared, max |python - spark| = 0.0 -> IDENTICAL
+clusters: python 2,963, spark 2,963, records assigned differently 0 -> IDENTICAL
+python: precision 100.00%  recall 99.73%  (tp 24,001, fp 0, fn 66)
+spark: precision 100.00%  recall 99.73%  (tp 24,001, fp 0, fn 66)
+
+PARITY: PASS
+total wall time: 13.12s

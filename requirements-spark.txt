@@ -1,0 +1,2 @@
+# Spark execution path (needs a Java 17+ runtime on PATH)
+pyspark==4.2.1

@@ -58,8 +58,8 @@ def test_blocking_finds_every_candidate_pair_the_oracle_would_score_as_a_match(s
     candidate_set = set(zip(candidate_pairs["record_id_a"], candidate_pairs["record_id_b"]))
 
     missed = oracle_matches - candidate_set
-    # blocking is allowed to occasionally miss a pair (that is the honest,
-    # measured trade this repo's README documents), but it must not miss
+    # blocking is allowed to occasionally miss a pair (that is the
+    # measured trade DESIGN.md documents), but it must not miss
     # more than a small fraction of what the oracle found, or blocking is
     # not doing its job.
     miss_rate = len(missed) / len(oracle_matches) if oracle_matches else 0.0

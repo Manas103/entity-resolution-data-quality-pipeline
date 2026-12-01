@@ -59,3 +59,14 @@ def cluster_records(
     for a, b in zip(matched["record_id_a"], matched["record_id_b"]):
         uf.union(a, b)
     return {rid: uf.find(rid) for rid in record_ids}
+
+
+def canonical_clusters(cluster_map: dict) -> dict:
+    """Relabels any record_id -> cluster mapping to record_id -> smallest
+    member record_id, so two clusterings can be compared for equality."""
+    smallest: dict = {}
+    for rid, cid in cluster_map.items():
+        cur = smallest.get(cid)
+        if cur is None or rid < cur:
+            smallest[cid] = rid
+    return {rid: smallest[cid] for rid, cid in cluster_map.items()}

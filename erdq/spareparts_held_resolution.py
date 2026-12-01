@@ -10,13 +10,13 @@ measure for a spare part would mean a planner or buyer never learns that
 the storeroom's bin card and the vendor's PO line disagree, which can be
 the difference between restocking the right part and the wrong one.
 
-This module therefore follows the Asset Protection Extension's
-held_resolution.py pattern, not the facility side's publish.py pattern:
+This module therefore follows the person profile's
+person_held_resolution.py pattern, not the facility side's publish.py pattern:
 build_held_material_record() collects every non-blank value any cluster
 member contributed for a field, tags each with its source system and a
 named data owner, and returns all of them. Nothing is ever collapsed.
 
-Unlike the offender extension, no field held here is personally
+Unlike the person profile, no field held here is personally
 identifying (this is spare-parts master data, not person data), so
 erdq.pii's masking step does not apply; values are held in the clear. The
 "never merge silently" discipline is the same, the reason is different:
@@ -87,10 +87,10 @@ def build_held_material_record(cluster_id: str, members: list[dict]) -> HeldMate
 
     Invariant: every member with a non-blank value for a held field
     contributes exactly one HeldValue for it, no more, no fewer; a
-    mismatch here is exactly the "silent merge" this extension's claim of
-    zero silent merges would be false if it ever happened. Checked
+    mismatch here is exactly the "silent merge" that the zero-silent-merge
+    guarantee would be false for if it ever happened. Checked
     explicitly, the same induced-failure-tested discipline
-    erdq/held_resolution.py's build_held_record uses (see
+    erdq/person_held_resolution.py's build_held_record uses (see
     tests/test_spareparts_held_resolution.py).
     """
     held_fields: dict[str, list[HeldValue]] = {}
@@ -118,7 +118,7 @@ def has_disagreement(record: HeldMaterialRecord, out_col: str) -> bool:
     ever picked over another; it exists so a planner's review queue can be
     sorted by "actually disputed" versus "corroborated by every source
     that saw it", the identical role has_disagreement plays in
-    erdq/held_resolution.py."""
+    erdq/person_held_resolution.py."""
     values = {hv.value for hv in record.held_fields.get(out_col, [])}
     return len(values) > 1
 
@@ -126,7 +126,7 @@ def has_disagreement(record: HeldMaterialRecord, out_col: str) -> bool:
 def held_coverage(records: list[HeldMaterialRecord]) -> dict:
     """For every held field, how many clusters have at least one held
     value for it, and of those, how many carry a genuine cross-source
-    disagreement. The spareparts analog of erdq.held_resolution.held_coverage."""
+    disagreement. The spareparts analog of erdq.person_held_resolution.held_coverage."""
     total = len(records)
     with_value = {out_col: 0 for out_col, _ in HELD_FIELDS}
     with_disagreement = {out_col: 0 for out_col, _ in HELD_FIELDS}

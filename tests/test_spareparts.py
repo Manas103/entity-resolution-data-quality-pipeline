@@ -1,4 +1,4 @@
-"""Spare Parts Master Data Reconciliation and Duplicate Detection extension:
+"""Material (spare-parts) master-data profile:
 oracle cross-check on a small sample, blocking-coverage sanity (candidate
 count far below full all-pairs), seeded duplicate/obsolescence catch-rate
 sanity, and the held-resolution zero-silent-merge invariant."""
@@ -53,7 +53,7 @@ def test_part_number_match_score_handles_the_four_conventions():
 
 
 def test_blocking_candidate_count_is_far_below_all_pairs(dataset):
-    """The over-merging bug found during this build (see README Findings)
+    """The over-merging bug found during this build (see DESIGN.md findings)
     came from an unrestricted description-soundex blocking pass producing
     13.4 million candidate pairs; the fix restricts that pass to records
     with no extractable part-number digits on at least one side. This test
@@ -86,9 +86,9 @@ def test_oracle_matches_scoring_on_small_sample(dataset):
 
 
 def test_seeded_duplicates_would_mostly_score_as_matches_if_compared_directly(dataset):
-    """Confirms the root cause recorded in README Findings: the scoring
+    """Confirms the root cause recorded in DESIGN.md findings: the scoring
     function itself recognizes most seeded duplicate pairs as matches when
-    compared directly; the measured shortfall against the 300-of-300 claim
+    compared directly; the measured shortfall against all 300 seeded pairs
     is a blocking-coverage gap (251 of 300 pairs have deliberately corrupted,
     mismatched part-number digit cores and never share a block), not a
     scoring defect."""
@@ -106,7 +106,7 @@ def test_seeded_duplicates_would_mostly_score_as_matches_if_compared_directly(da
 def test_full_pipeline_measured_numbers(dataset):
     """Runs the full resolution pipeline (the same path
     scripts/run_spareparts_benchmark.py uses) and checks the measured
-    numbers land in the honest ranges recorded in the README: inventory
+    numbers land in the ranges recorded in DESIGN.md: inventory
     accuracy far above the naive baseline, obsolete-material catch rate
     near-complete, 0 silent merges, and the disclosed duplicate-catch
     shortfall."""
@@ -129,7 +129,7 @@ def test_full_pipeline_measured_numbers(dataset):
 
     caught, total = seeded_duplicate_catch_rate(seeded_pairs, cluster_map)
     assert total == 300
-    assert 0 < caught < 300  # the disclosed, honest shortfall; not 0, not a false 300/300
+    assert 0 < caught < 300  # the disclosed shortfall; not 0, not a false 300/300
 
     obsolete_flags = detect_obsolete_candidates(resolved, equipment)
     material_to_cluster = (

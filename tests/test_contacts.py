@@ -1,4 +1,8 @@
+import os
+import subprocess
+import sys
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 
@@ -13,6 +17,27 @@ def test_generate_contacts_is_deterministic_by_record_id():
     b = generate_contacts(records, seed=1)
     assert a["contact_name"].tolist() == b["contact_name"].tolist()
     assert a["contact_email"].tolist() == b["contact_email"].tolist()
+
+
+def test_generate_contacts_is_identical_across_processes():
+    """Regression: the per-row seed used the built-in hash(), which is salted
+    per process, so two processes (two Airflow tasks, two benchmark runs)
+    generated different contacts for the same record."""
+    code = "\n".join([
+        "import pandas as pd",
+        "from erdq.contacts import generate_contacts, attach_freshness",
+        "r = pd.DataFrame({'record_id': ['REC-0000001', 'REC-0000002'], 'source_system': ['wms', 'erp']})",
+        "c = generate_contacts(r, seed=7)",
+        "f = attach_freshness(r, 'insurance', seed=7)",
+        "print(c['contact_email'].tolist(), [d.isoformat() for d in f['source_updated_at']])",
+    ])
+    repo = Path(__file__).resolve().parent.parent
+    outs = set()
+    for hash_seed in ("1", "2", "random"):
+        env = dict(os.environ, PYTHONHASHSEED=hash_seed, PYTHONPATH=str(repo))
+        out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
+        outs.add(out.stdout)
+    assert len(outs) == 1
 
 
 def test_generate_contacts_gives_every_record_a_contact():

@@ -1,29 +1,29 @@
 === stage 1: entity resolution (reused pipeline) ===
-12,000 records resolved into 2,962 clusters in 1.21s
+12,000 records resolved into 2,963 clusters in 1.08s
 
 === stage 2: synthetic contact generation ===
-generated 12,000 synthetic contacts in 0.11s
+generated 12,000 synthetic contacts in 0.13s
 
 === stage 3: publish + lineage ===
-published 2,962 governed entities in 0.19s
+published 2,963 governed entities in 0.32s
 
 lineage coverage (fraction of populated output columns with a source-field reference):
-  resolved_name                    with_value=  2,962  with_lineage=  2,962  coverage=100.0000%
-  resolved_street_address          with_value=  2,962  with_lineage=  2,962  coverage=100.0000%
-  resolved_city                    with_value=  2,962  with_lineage=  2,962  coverage=100.0000%
-  resolved_state                   with_value=  2,962  with_lineage=  2,962  coverage=100.0000%
-  resolved_zip5                    with_value=  2,950  with_lineage=  2,950  coverage=100.0000%
-  resolved_storage_capacity_sqft   with_value=  2,962  with_lineage=  2,962  coverage=100.0000%
-  resolved_max_payload_lbs         with_value=  2,962  with_lineage=  2,962  coverage=100.0000%
-  resolved_contact_name            with_value=  2,962  with_lineage=  2,962  coverage=100.0000%
-  resolved_contact_email           with_value=  2,962  with_lineage=  2,962  coverage=100.0000%
-  resolved_contact_phone           with_value=  2,962  with_lineage=  2,962  coverage=100.0000%
+  resolved_name                    with_value=  2,963  with_lineage=  2,963  coverage=100.0000%
+  resolved_street_address          with_value=  2,963  with_lineage=  2,963  coverage=100.0000%
+  resolved_city                    with_value=  2,963  with_lineage=  2,963  coverage=100.0000%
+  resolved_state                   with_value=  2,963  with_lineage=  2,963  coverage=100.0000%
+  resolved_zip5                    with_value=  2,951  with_lineage=  2,951  coverage=100.0000%
+  resolved_storage_capacity_sqft   with_value=  2,963  with_lineage=  2,963  coverage=100.0000%
+  resolved_max_payload_lbs         with_value=  2,963  with_lineage=  2,963  coverage=100.0000%
+  resolved_contact_name            with_value=  2,963  with_lineage=  2,963  coverage=100.0000%
+  resolved_contact_email           with_value=  2,963  with_lineage=  2,963  coverage=100.0000%
+  resolved_contact_phone           with_value=  2,963  with_lineage=  2,963  coverage=100.0000%
 
 OVERALL: every populated output column carries lineage: True
 
 === stage 4: PII masking + leak scan ===
-published entities scanned: 2,962
-direct-identifier columns in the taxonomy: ['contact_name', 'contact_email', 'contact_phone']
+published entities scanned: 2,963
+direct-identifier columns in the taxonomy: ['contact_name', 'contact_email', 'contact_phone', 'person_name', 'person_dob', 'person_phone']
 PII LEAKS FOUND: 0
 
 === stage 5: publish gates (30 seeded violations + 20 clean batches) ===
@@ -32,4 +32,4 @@ seeded gate violations caught: 30 / 30
 clean batches falsely held: 0 / 20
 caught by category: {'freshness': 10, 'completeness': 10, 'referential_integrity': 10}
 
-total wall time: 25.83s
+total wall time: 28.24s

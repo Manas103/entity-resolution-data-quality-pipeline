@@ -1,6 +1,6 @@
 """Normalization shared by spare-parts blocking and similarity scoring.
 
-Mirrors erdq/normalize.py's and erdq/offender_normalize.py's role: small,
+Mirrors erdq/normalize.py's and erdq/person_normalize.py's role: small,
 deterministic, side-effect-free functions that turn a raw source-feed
 field into a canonical form the matcher can compare across the three
 spare-parts source systems.
@@ -10,8 +10,7 @@ straightforward lowercase-and-strip: the four manufacturer part-number
 conventions (see erdq/spareparts.py) disagree on separators, case, field
 order, and, for the storeroom-legacy convention, whether the revision code
 is carried at all. Exact-string equality after separator-stripping is not
-enough (see the README's "Revision-tolerant part-number matching, not
-exact-string equality" design deep-dive); part_number_match_score() is
+enough (see DESIGN.md, "Revision-tolerant part-number matching"); part_number_match_score() is
 deliberately a graded score, not a boolean.
 """
 

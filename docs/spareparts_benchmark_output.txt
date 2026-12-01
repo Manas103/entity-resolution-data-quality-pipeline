@@ -24,4 +24,4 @@ Seeded 300 hard-duplicate pairs, 200 true-obsolete materials.
   resolved_mfr_part_number: 16574 of 16574 clusters have a held value, 11225 show a cross-source disagreement
   resolved_uom: 16574 of 16574 clusters have a held value, 969 show a cross-source disagreement
 
-Total wall time: 12.94s
+Total wall time: 7.95s

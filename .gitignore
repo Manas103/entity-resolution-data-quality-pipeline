@@ -10,14 +10,17 @@ venv/
 
 # generated datasets (the 200,000-record evaluation set and any parquet
 # dumps from erdq.generator.save_dataset). Regenerate with:
-#   venv\Scripts\python -c "from erdq.generator import generate_dataset, save_dataset; e, r = generate_dataset(); save_dataset(e, r, 'data')"
+#   python -c "from erdq.generator import generate_dataset, save_dataset; e, r = generate_dataset(); save_dataset(e, r, 'data')"
 data/*.parquet
 data/*.csv
 data/*.duckdb
 
-# milestone_sync (Node/TypeScript extension)
-milestone_sync/node_modules/
-milestone_sync/dist/
+# reproduce.sh output, Spark scratch, Airflow home
+out/
+spark-warehouse/
+metastore_db/
+derby.log
+airflow_home/
 
 # editors / OS
 .vscode/

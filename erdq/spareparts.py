@@ -1,14 +1,12 @@
 """Generates the true, unobserved spare-parts material master and the three
-disagreeing source feeds this extension resolves it across.
+disagreeing source feeds the material profile resolves it across.
 
-Parallel in spirit to entities.py + sources.py (facility side) and
-offender.py (Asset Protection Extension), but for a SAP-PM-shaped spare
-parts master: a material master, an equipment registry (standing in for
-SAP-PM's functional-location/equipment hierarchy), and a bill-of-materials
-link between the two. "SAP-PM-shaped" means the data model only (material
-master, equipment BOM, storage-location semantics); nothing here talks to
-a real SAP instance, and no real plant data appears anywhere in this
-repository.
+Parallel to entities.py + sources.py (facility profile) and person.py
+(person profile), but for maintenance spare-parts master data: a
+material master, an equipment registry (a flat stand-in for a
+maintenance system's equipment hierarchy), and a bill-of-materials link
+between the two. Nothing here talks to a real ERP or maintenance system,
+and no real plant data appears anywhere in this repository.
 
 Three source systems, each a corrupted, partial view of the same 15,000
 true materials:
@@ -31,7 +29,7 @@ true materials:
 
 Four manufacturer part-number conventions in total (canonical,
 storeroom-legacy, vendor-flat, and equipment-bom/catalog), counted across
-the three sources exactly as the README's Honest framing section states.
+the three sources (DESIGN.md, material profile).
 
 All 15,000 materials, the 2,000-unit equipment registry, and all 60,000
 source rows are fabricated by this module's RNG; no real material master,
@@ -73,7 +71,7 @@ ABBREVIATIONS = {
 
 SOURCE_SYSTEMS = ["storeroom_counts", "purchase_orders", "equipment_bom"]
 
-# fixed so the total is exactly 60,000, the figure the README claims
+# fixed so the total is exactly 60,000
 SOURCE_RECORD_COUNTS = {
     "storeroom_counts": 25_000,
     "purchase_orders": 25_000,
@@ -86,8 +84,7 @@ N_EQUIPMENT = 2_000
 EQUIPMENT_DECOMMISSION_RATE = 0.15
 
 # material indices 0..199: exactly one parent equipment, forced
-# decommissioned (the 200 seeded true-obsolete materials the README
-# claims). Indices 200..499: exactly one parent equipment, forced active
+# decommissioned (the 200 seeded true-obsolete materials). Indices 200..499: exactly one parent equipment, forced active
 # (the 300-strong negative control: structurally identical to the seeded
 # obsolete group, single parent, but must NOT be flagged obsolete).
 # Indices 500..3499: 2-4 parent equipment units, at least one forced
@@ -130,8 +127,8 @@ def generate_materials(n: int, equipment: pd.DataFrame, seed: int) -> pd.DataFra
     """Builds n true, distinct spare-parts materials and assigns each a
     parent-equipment linkage band per the module docstring's layout. This
     is the single truth every source record is a corrupted, partial view
-    of, the same role entities.py/offender.py play on the facility and
-    offender sides.
+    of, the same role entities.py/person.py play on the facility and
+    person sides.
     """
     rng = random.Random(seed)
     decommissioned_ids = equipment.loc[equipment.decommissioned, "equipment_id"].tolist()
@@ -282,7 +279,7 @@ def build_bom_records(materials: pd.DataFrame, n: int, rng: random.Random, force
     """forced_first materials are guaranteed at least one BOM appearance so
     the obsolescence benchmark measures matching-and-detection quality, not
     whether a seeded material happened to be drawn into the BOM feed at
-    all; see the README's Honest framing for why this is seeded rather than
+    all; see DESIGN.md (material profile) for why this is seeded rather than
     left to chance.
     """
     forced_first = forced_first or []
@@ -323,7 +320,7 @@ BUILDERS = {
 def generate_spareparts_dataset(seed: int = 20260815) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, list[tuple[str, str]]]:
     """Orchestrates equipment + material generation and the three source
     builders into one 60,000-row evaluation set, the spareparts analog of
-    erdq.generator.generate_dataset / erdq.offender.generate_offender_dataset.
+    erdq.generator.generate_dataset / erdq.person.generate_person_dataset.
 
     Returns (equipment, materials, records, seeded_duplicate_pairs).
     seeded_duplicate_pairs is exactly 300 (record_id_a, record_id_b) pairs,

@@ -1,6 +1,6 @@
 """Reference oracle for spare-parts matching: exhaustive O(n^2) scoring
 over a small sample, the identical role erdq/oracle.py and
-erdq/offender_oracle.py play for the facility and offender sides. Never
+erdq/person_oracle.py play for the facility and person sides. Never
 run over the full 60,000-record spareparts set; that cost is exactly what
 erdq/spareparts_matching.py's blocking exists to avoid.
 """

@@ -39,6 +39,31 @@ def generate_dataset(seed: int = 20260401) -> tuple[pd.DataFrame, pd.DataFrame]:
     return entities, records
 
 
+# records per true entity per source in the full dataset (70k/60k/40k/30k
+# records against 50k entities)
+RECORDS_PER_ENTITY = {
+    s: ref.SOURCE_RECORD_COUNTS[s] / ref.N_ENTITIES for s in ref.SOURCE_SYSTEMS
+}
+
+
+def generate_sample_dataset(n_entities: int, seed: int = 20260401) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Same construction as generate_dataset at a smaller entity count, with
+    the same per-source records-per-entity ratio. Used by the governance
+    benchmark, the Spark differential test and the Airflow DAG's default
+    run size."""
+    entities = generate_entities(n_entities, seed=seed)
+    frames = []
+    for i, source in enumerate(ref.SOURCE_SYSTEMS):
+        n = int(round(n_entities * RECORDS_PER_ENTITY[source]))
+        source_rng = random.Random(seed * 1000 + i)
+        df = BUILDERS[source](entities, n, source_rng)
+        df.insert(0, "source_system", source)
+        frames.append(df)
+    records = pd.concat(frames, ignore_index=True)
+    records.insert(0, "record_id", [f"REC-{i:07d}" for i in range(len(records))])
+    return entities, records
+
+
 def save_dataset(entities: pd.DataFrame, records: pd.DataFrame, out_dir: str) -> None:
     import os
 

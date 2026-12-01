@@ -1,0 +1,11 @@
+# Installed together with apache-airflow==3.3.2 under its constraints file,
+# which pins pandas/numpy/pyarrow to versions Airflow is tested with:
+#   pip install "apache-airflow==3.3.2" -r requirements-airflow.txt \
+#     --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-3.10.txt
+duckdb==1.5.5
+pandas
+numpy
+pyarrow
+rapidfuzz==3.14.5
+jellyfish==1.2.1
+pytest

@@ -29,7 +29,6 @@ Stages:
 
 from __future__ import annotations
 
-import random
 import sys
 import time
 from pathlib import Path
@@ -41,37 +40,15 @@ import pandas as pd
 
 from erdq.blocking import add_blocking_keys, generate_candidate_pairs
 from erdq.contacts import AS_OF, generate_contacts
-from erdq.entities import generate_entities
+from erdq.generator import generate_sample_dataset
 from erdq.gate_scenarios import build_clean_gate_scenarios, build_gate_scenarios
 from erdq.gates import route_batches
 from erdq.matcher import cluster_records, score_candidate_pairs
 from erdq.pii import PII_TAXONOMY, is_direct_identifier
 from erdq.publish import OUTPUT_COLUMNS, build_published_entity, lineage_coverage
-from erdq.sources import BUILDERS
 
 SEED = 20260401
 GOVERNANCE_N_ENTITIES = 3_000
-# same per-entity multiplicity ratio as the full 50,000-entity / 200,000-
-# record dataset (erdq.reference.SOURCE_RECORD_COUNTS is 70k/60k/40k/30k
-# against 50k entities, i.e. 1.4/1.2/0.8/0.6 records per entity per source)
-_RECORDS_PER_ENTITY = {"wms": 1.4, "erp": 1.2, "utility": 0.8, "insurance": 0.6}
-
-
-def generate_sample_dataset(n_entities: int, seed: int):
-    """Same construction as erdq.generator.generate_dataset, parameterized
-    to a smaller entity count so this script's own downstream stages run
-    fast; uses the identical entity generator and per-source builders."""
-    entities = generate_entities(n_entities, seed=seed)
-    frames = []
-    for i, source in enumerate(["wms", "erp", "utility", "insurance"]):
-        n = int(round(n_entities * _RECORDS_PER_ENTITY[source]))
-        source_rng = random.Random(seed * 1000 + i)
-        df = BUILDERS[source](entities, n, source_rng)
-        df.insert(0, "source_system", source)
-        frames.append(df)
-    records = pd.concat(frames, ignore_index=True)
-    records.insert(0, "record_id", [f"REC-{i:07d}" for i in range(len(records))])
-    return entities, records
 
 
 def resolve_entities():

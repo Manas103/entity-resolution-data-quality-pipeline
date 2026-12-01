@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  core:
+    name: core tests (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q -p no:cacheprovider
+      - name: schema-drift benchmark (deterministic counts)
+        run: python scripts/run_schema_drift_benchmark.py | tail -3
+
+  spark:
+    name: spark differential test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: pip install -r requirements.txt -r requirements-spark.txt
+      - run: python -m pytest -v -p no:cacheprovider tests/test_spark_parity.py
+      - name: python vs spark on 12,000 records
+        run: python scripts/run_spark_entity_resolution_benchmark.py --entities 3000 --master "local[2]" --driver-memory 2g
+
+  airflow:
+    name: airflow DAG tests (dag.test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - name: install airflow under its constraints file
+        run: >
+          pip install "apache-airflow==3.3.2" -r requirements-airflow.txt
+          --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-3.10.txt
+      - run: python -m pytest -v -p no:cacheprovider tests/test_airflow_dag.py tests/test_pipeline_tasks.py

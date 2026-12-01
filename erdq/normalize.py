@@ -74,13 +74,23 @@ def soundex_safe(text: str) -> str:
         return ""
 
 
+def text_or_empty(value) -> str:
+    """The value if it is a string, else "".
+
+    A blank text field arrives as "" from an object-dtype column but as NaN
+    (a float) from a pandas 3 string column or after a parquet round trip,
+    and as None from Spark. All three mean "missing" and must score the same.
+    """
+    return value if isinstance(value, str) else ""
+
+
 def normalize_name(name: str) -> str:
     """Strips legal suffixes and punctuation, lowercases, expands nothing.
 
     Used for similarity scoring, not blocking (facility_name corruption in
     the utility source is too heavy to block on reliably).
     """
-    if not name:
+    if not isinstance(name, str) or not name:
         return ""
     n = name.lower()
     n = re.sub(r"[^a-z0-9#\s]", " ", n)
@@ -90,7 +100,7 @@ def normalize_name(name: str) -> str:
 
 def normalize_capacity(value: float, source_system: str, field: str) -> float | None:
     """Converts storage_capacity / max_payload to the canonical unit (sqft / lbs)."""
-    if value is None:
+    if value is None or value != value:  # None or NaN: unavailable, not zero
         return None
     unit = ref.UNIT_CONVENTION[source_system][field]
     if field == "storage_capacity":

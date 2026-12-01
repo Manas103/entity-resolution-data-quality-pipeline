@@ -112,3 +112,27 @@ def test_score_pair_missing_zip_on_one_side_excludes_it_rather_than_zeroing():
     # a record with a matching zip should never score lower than an
     # otherwise-identical record with a missing zip
     assert score_pair(a, b_with_zip_match) >= score_pair(a, b_missing_zip)
+
+
+def test_missing_text_scores_the_same_as_none_nan_or_empty():
+    """Regression: under pandas 3 (and after a parquet round trip) a blanked
+    text field is NaN, not "", and Spark hands the scorer None. The scorer
+    crashed on NaN (`float has no attribute lower`); all three must score
+    as "missing"."""
+    import math
+
+    base = {
+        "source_system": "wms", "facility_name": "Harbor Logistics Hub LLC",
+        "street_address": "120 Harbor Rd", "city": "Erie", "state": "PA",
+        "zip5": "16501", "storage_capacity": 40_000.0, "max_payload": 500_000.0,
+    }
+    other = dict(base, source_system="insurance")
+    scores = set()
+    for missing in ("", None, float("nan")):
+        a = dict(base, facility_name=missing, city=missing, zip5=missing, street_address=missing)
+        scores.add(round(score_pair(a, other), 9))
+    assert len(scores) == 1
+    a = dict(base, storage_capacity=float("nan"))
+    assert not math.isnan(score_pair(a, other))
+    # a missing capacity is excluded and its weight redistributed, not scored as 0
+    assert score_pair(a, other) == score_pair(dict(base, storage_capacity=None), other)

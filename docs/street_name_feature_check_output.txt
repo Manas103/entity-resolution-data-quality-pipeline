@@ -1,0 +1,25 @@
+candidate pairs: 1,584,777
+street-name sub-score == 100 on parsed addresses: 411,506 of 1,584,777 (25.97%)
+  true-match pairs with street score 100:     358,399 of 400,325
+  non-match pairs with street score 100:      53,107 of 1,184,452
+old behavior: street-name sub-score == 100 on every pair (constant)
+
+[constant_100] threshold 72.0
+  pairs at or above threshold: 396,562
+  predicted clusters:          49,394
+  true positive pairs:         399,264
+  false positive pairs:        1,063
+  false negative pairs:        1,091
+  PRECISION: 99.73%
+  RECALL:    99.73%
+
+[parsed] threshold 72.0
+  pairs at or above threshold: 395,279
+  predicted clusters:          49,482
+  true positive pairs:         399,174
+  false positive pairs:        64
+  false negative pairs:        1,181
+  PRECISION: 99.98%
+  RECALL:    99.71%
+
+total wall time: 37.55s

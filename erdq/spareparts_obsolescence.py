@@ -12,7 +12,7 @@ The equipment decommission lookup is built directly from the same
 equipment registry erdq.spareparts.generate_equipment_registry produced,
 not a hand-maintained copy of it, the identical anti-drift discipline
 erdq.gates builds its city/state reference table from erdq.reference
-directly (see that module's design deep-dive in the README).
+directly (see DESIGN.md).
 """
 
 from __future__ import annotations

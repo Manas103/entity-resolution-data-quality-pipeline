@@ -1,0 +1,20 @@
+generated 50,000 true people, 200,000 source-feed records across 4 systems in 6.39s
+  loyalty: 70,000 records
+  support: 60,000 records
+  survey: 40,000 records
+  warranty: 30,000 records
+
+blocking (DuckDB, last-name-soundex+initial+birth-decade, phone-last4, surname-only fallback): 2,931,575 candidate pairs in 1.69s (naive all-pairs would be 19,999,900,000, a 6,822x reduction)
+scored 2,931,575 candidate pairs in 23.47s
+clustered into 87,945 predicted people in 0.32s (true person count seeded: 50,000)
+
+=== person resolution result ===
+true match pairs (ground truth):      399,238
+predicted match pairs:                 290,976
+true positive pairs:                   206,281
+false positive pairs:                  84,695
+false negative pairs:                  192,957
+PRECISION: 70.8928%
+RECALL:    51.6687%
+
+total wall time: 32.81s

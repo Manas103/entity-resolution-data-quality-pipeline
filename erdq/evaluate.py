@@ -45,7 +45,7 @@ def cluster_precision_recall(true_ids: pd.Series, pred_ids: pd.Series) -> dict:
     true_pairs()/predicted_pairs() above build every pair explicitly, which
     is fine at the facility side's cluster sizes but breaks (MemoryError)
     the moment a clustering produces even one cluster in the tens of
-    thousands, which the offender-resolution extension's Findings entry
+    thousands, which the person profile's findings (DESIGN.md)
     documents happening in practice on this synthetic dataset's small name
     pool. The counting identity avoids ever forming a pair: for two
     clusterings of the same n items, the number of pairs placed together by

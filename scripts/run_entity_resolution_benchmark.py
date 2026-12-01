@@ -18,6 +18,7 @@ tests run the same code against small samples instead.
 
 from __future__ import annotations
 
+import re
 import sys
 import time
 from pathlib import Path
@@ -79,6 +80,19 @@ def main() -> None:
     print(f"false negative pairs:                  {metrics['false_negative_pairs']:,}")
     print(f"PRECISION: {metrics['precision'] * 100:.2f}%")
     print(f"RECALL:    {metrics['recall'] * 100:.2f}%")
+    # where the misses come from: the utility source names 40% of its
+    # records "{city} DC #{n}", which shares almost no text with the other
+    # sources' street-based names
+    fn = truth - predicted
+    city_style = {
+        rid for rid, src, name, city in zip(records["record_id"], records["source_system"],
+                                            records["facility_name"], records["city"])
+        if src == "utility" and re.fullmatch(re.escape(city) + r" DC #\d+", name)
+    }
+    fn_city = sum(1 for a, b in fn if a in city_style or b in city_style)
+    print(f"false negative pairs with a city-style utility name on either side: "
+          f"{fn_city:,} of {len(fn):,} ({100 * fn_city / max(1, len(fn)):.1f}%)")
+
     total_t = time.perf_counter() - t0
     print(f"\ntotal wall time: {total_t:.2f}s")
 

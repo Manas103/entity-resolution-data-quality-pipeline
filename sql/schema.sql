@@ -1,8 +1,7 @@
 -- Target PostgreSQL schema for the resolved-entity store and the
 -- schema-drift quarantine table.
 --
--- PostgreSQL is not installed as a service on the build machine (see
--- README "building and running"), so this file documents the schema the
+-- PostgreSQL is not exercised by the tests or benchmarks, so this file documents the schema the
 -- pipeline is designed against rather than being exercised by CI. The
 -- DuckDB-backed batch matching workload in erdq/blocking.py and the
 -- scripts under scripts/ are what is actually run and measured; this

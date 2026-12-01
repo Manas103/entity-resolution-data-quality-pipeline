@@ -1,0 +1,94 @@
+apache-airflow 3.3.2, dag.test(), 2,000 entities per run, engine python
+
+=== clean: DAG run success (6.0s) ===
+  ingest                 success
+  check_schema_drift     success
+  quarantine_batches     skipped
+  resolve_entities       success
+  check_publish_gates    success
+  publish                success
+  block_publish          skipped
+  drift: clean=['erp', 'insurance', 'utility', 'wms'] quarantined=[] rows in/out=8000/8000
+  resolved: 8,000 records -> 1,991 clusters, precision 100.00%, recall 99.74%
+  gates: passed=True blocked_batches=[] lineage_complete=True pii_leaks=0
+  published/: written
+
+=== drift: unit_swap: DAG run success (2.1s) ===
+  ingest                 success
+  check_schema_drift     success
+  quarantine_batches     success
+  resolve_entities       success
+  check_publish_gates    success
+  publish                success
+  block_publish          skipped
+  drift: clean=['erp', 'insurance', 'utility'] quarantined=['wms'] rows in/out=8000/8000
+  resolved: 5,200 records -> 1,922 clusters, precision 100.00%, recall 99.41%
+  gates: passed=True blocked_batches=[] lineage_complete=True pii_leaks=0
+  published/: written
+
+=== drift: renamed_column: DAG run success (2.0s) ===
+  ingest                 success
+  check_schema_drift     success
+  quarantine_batches     success
+  resolve_entities       success
+  check_publish_gates    success
+  publish                success
+  block_publish          skipped
+  drift: clean=['insurance', 'utility', 'wms'] quarantined=['erp'] rows in/out=8000/8000
+  resolved: 5,600 records -> 1,901 clusters, precision 100.00%, recall 99.65%
+  gates: passed=True blocked_batches=[] lineage_complete=True pii_leaks=0
+  published/: written
+
+=== drift: every_source: DAG run failed (1.0s) ===
+  ingest                 success
+  check_schema_drift     success
+  quarantine_batches     failed
+  resolve_entities       skipped
+  check_publish_gates    skipped
+  publish                skipped
+  block_publish          skipped
+  drift: clean=[] quarantined=['erp', 'insurance', 'utility', 'wms'] rows in/out=8000/8000
+  published/: absent
+
+=== gate: stale: DAG run failed (2.4s) ===
+  ingest                 success
+  check_schema_drift     success
+  quarantine_batches     skipped
+  resolve_entities       success
+  check_publish_gates    success
+  publish                skipped
+  block_publish          failed
+  drift: clean=['erp', 'insurance', 'utility', 'wms'] quarantined=[] rows in/out=8000/8000
+  resolved: 8,000 records -> 1,991 clusters, precision 100.00%, recall 99.74%
+  gates: passed=False blocked_batches=['insurance'] lineage_complete=True pii_leaks=0
+    insurance: BLOCKED (1200 rows, 1 violation(s): freshness)
+  published/: absent
+
+=== gate: incomplete: DAG run failed (2.1s) ===
+  ingest                 success
+  check_schema_drift     success
+  quarantine_batches     skipped
+  resolve_entities       success
+  check_publish_gates    success
+  publish                skipped
+  block_publish          failed
+  drift: clean=['erp', 'insurance', 'utility', 'wms'] quarantined=[] rows in/out=8000/8000
+  resolved: 8,000 records -> 2,979 clusters, precision 100.00%, recall 70.37%
+  gates: passed=False blocked_batches=['wms'] lineage_complete=True pii_leaks=0
+    wms: BLOCKED (2800 rows, 1 violation(s): completeness)
+  published/: absent
+
+=== gate: referential_integrity: DAG run failed (2.4s) ===
+  ingest                 success
+  check_schema_drift     success
+  quarantine_batches     skipped
+  resolve_entities       success
+  check_publish_gates    success
+  publish                skipped
+  block_publish          failed
+  drift: clean=['erp', 'insurance', 'utility', 'wms'] quarantined=[] rows in/out=8000/8000
+  resolved: 8,000 records -> 1,996 clusters, precision 100.00%, recall 99.68%
+  gates: passed=False blocked_batches=['erp'] lineage_complete=True pii_leaks=0
+    erp: BLOCKED (2400 rows, 1 violation(s): referential_integrity)
+  published/: absent
+

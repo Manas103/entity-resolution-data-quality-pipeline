@@ -1,6 +1,6 @@
 """Every seeded publish-gate scenario must be blocked; every clean batch
 must not be. This is the direct test of the "30 of 30 gate violations
-caught, 0 of 20 clean batches falsely held" claim, run at test scale
+caught, 0 of 20 clean batches falsely held" result, run at test scale
 against the identical check_batch logic the benchmark script uses."""
 
 from __future__ import annotations

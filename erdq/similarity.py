@@ -2,18 +2,17 @@
 
 Deterministic, weighted rule scoring, not a trained classifier: every sub-
 score is a documented, inspectable function of one field pair, which
-keeps a false match traceable to the exact field that misled it (the
-same audit requirement the rest of this portfolio holds financial-control
-tools to).
+keeps a false match traceable to the exact field that misled it.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 
 from rapidfuzz import fuzz
 
-from erdq.normalize import normalize_capacity, normalize_name
+from erdq.normalize import normalize_capacity, normalize_name, parse_address, text_or_empty
 
 # numeric fields are scored 0..100 on a relative-error band; beyond this
 # fraction of relative error the numeric score floors at 0
@@ -40,6 +39,24 @@ def _numeric_closeness(a: float | None, b: float | None) -> float | None:
     return max(0.0, 100.0 * (1.0 - rel_err / NUMERIC_TOLERANCE))
 
 
+@lru_cache(maxsize=1 << 18)
+def _street_name_of(address: str) -> str:
+    return parse_address(address)[1].lower()
+
+
+def street_name_for(rec: dict) -> str:
+    """The parsed street name of a record, always derived from its own
+    street_address.
+
+    An earlier version read a precomputed `_street_name` key that only
+    `blocking.add_blocking_keys` adds. Every facility caller scored the
+    unkeyed records, so both sides were "" and fuzz.ratio("", "") is 100:
+    the street-name feature (weight 0.20) was a constant for every pair.
+    See DESIGN.md, "What building this found".
+    """
+    return _street_name_of(text_or_empty(rec.get("street_address")))
+
+
 @dataclass
 class PairFeatures:
     state_match: bool
@@ -52,17 +69,15 @@ class PairFeatures:
 
 
 def compute_features(rec_a: dict, rec_b: dict) -> PairFeatures:
-    state_match = rec_a["state"] == rec_b["state"]
+    state_match = text_or_empty(rec_a.get("state")) == text_or_empty(rec_b.get("state"))
 
     name_score = fuzz.token_sort_ratio(
         normalize_name(rec_a["facility_name"]), normalize_name(rec_b["facility_name"])
     )
-    street_name_score = fuzz.ratio(
-        (rec_a.get("_street_name") or "").lower(), (rec_b.get("_street_name") or "").lower()
-    )
-    city_score = fuzz.ratio(rec_a["city"].lower(), rec_b["city"].lower())
+    street_name_score = fuzz.ratio(street_name_for(rec_a), street_name_for(rec_b))
+    city_score = fuzz.ratio(text_or_empty(rec_a.get("city")).lower(), text_or_empty(rec_b.get("city")).lower())
 
-    zip_a, zip_b = rec_a.get("zip5") or "", rec_b.get("zip5") or ""
+    zip_a, zip_b = text_or_empty(rec_a.get("zip5")), text_or_empty(rec_b.get("zip5"))
     zip_score = 100.0 if (zip_a and zip_b and zip_a == zip_b) else (None if not zip_a or not zip_b else 0.0)
 
     cap_a = normalize_capacity(rec_a["storage_capacity"], rec_a["source_system"], "storage_capacity")
@@ -92,7 +107,11 @@ def score_pair(rec_a: dict, rec_b: dict) -> float:
     redistributed proportionally across the remaining sub-scores, rather
     than silently counted as either a match or a mismatch.
     """
-    f = compute_features(rec_a, rec_b)
+    return score_from_features(compute_features(rec_a, rec_b))
+
+
+def score_from_features(f: PairFeatures) -> float:
+    """The weighted average over the sub-scores that are available."""
     if not f.state_match:
         return 0.0
 

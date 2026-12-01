@@ -2,7 +2,7 @@
 in `schema_contract.py` before it is allowed to reach the store.
 
 Three drift categories are detected, matching the three ways the four
-source feeds in this portfolio project are known to break in practice:
+source feeds in this project are modeled to break:
 
 1. renamed_column -- a contract column is missing from the batch (renamed
    upstream, or dropped).

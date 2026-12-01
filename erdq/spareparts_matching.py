@@ -2,10 +2,10 @@
 records.
 
 Adapts the facility side's blocking.py/similarity.py/matcher.py pattern
-(and the offender extension's offender_matching.py adaptation of it) to
+(and the person profile's person_matching.py adaptation of it) to
 material fields: part number, description, and unit price instead of
 address, name, and capacity. Clustering reuses erdq.matcher.UnionFind
-directly, unmodified, the same reuse offender_matching.py makes, since
+directly, unmodified, the same reuse person_matching.py makes, since
 union-find over a record_id set has nothing domain-specific about it.
 Blocking and similarity are new, because the candidate keys and the
 sub-scores are genuinely spare-parts fields.
@@ -137,7 +137,7 @@ def score_pair(rec_a: dict, rec_b: dict) -> float:
     normal case for any pair that is not two purchase-order records) is
     excluded from the weighted average and its weight redistributed
     proportionally, the identical discipline erdq.similarity.score_pair
-    and erdq.offender_matching.score_pair both use.
+    and erdq.person_matching.score_pair both use.
     """
     f = compute_spareparts_features(rec_a, rec_b)
     if f["mfr_veto"]:

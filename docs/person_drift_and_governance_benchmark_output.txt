@@ -1,0 +1,60 @@
+=== 31 seeded person drift scenarios ===
+  [QUARANTINED] rename_loyalty_person_id_to_loyalty_id_code   (loyalty) -> loyalty: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_loyalty_reported_age_to_age_at_enrollment (loyalty) -> loyalty: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_loyalty_phone_to_contact_phone         (loyalty) -> loyalty: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_support_person_id_to_ticket_number     (support) -> support: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_support_name_to_customer_name          (support) -> support: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_support_date_of_birth_to_dob           (support) -> support: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_survey_person_id_to_response_code      (survey) -> survey: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_survey_name_to_partial_name            (survey) -> survey: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_warranty_person_id_to_registration_code (warranty) -> warranty: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_warranty_phone_to_customer_phone       (warranty) -> warranty: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] rename_warranty_entity_id_to_customer_ref     (warranty) -> warranty: QUARANTINED (400 rows, 1 violation(s): renamed_column)
+  [QUARANTINED] retype_loyalty_reported_age_to_string         (loyalty) -> loyalty: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_loyalty_person_id_to_int               (loyalty) -> loyalty: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_loyalty_name_to_categorical            (loyalty) -> loyalty: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_support_reported_age_to_string         (support) -> support: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_support_person_id_to_categorical       (support) -> support: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_support_name_to_categorical            (support) -> support: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_survey_reported_age_to_string          (survey) -> survey: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_survey_entity_id_to_categorical        (survey) -> survey: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_warranty_reported_age_to_string        (warranty) -> warranty: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] retype_warranty_person_id_to_int              (warranty) -> warranty: QUARANTINED (400 rows, 1 violation(s): changed_type)
+  [QUARANTINED] unitswap_loyalty_reported_age_age_years_to_birth_year_0 (loyalty) -> loyalty: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_loyalty_reported_age_age_years_to_birth_year_1 (loyalty) -> loyalty: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_loyalty_reported_age_age_years_to_birth_year_2 (loyalty) -> loyalty: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_support_reported_age_age_years_to_birth_year_3 (support) -> support: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_support_reported_age_age_years_to_birth_year_4 (support) -> support: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_support_reported_age_age_years_to_birth_year_5 (support) -> support: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_survey_reported_age_birth_year_to_age_years_6 (survey) -> survey: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_survey_reported_age_birth_year_to_age_years_7 (survey) -> survey: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_warranty_reported_age_birth_year_to_age_years_8 (warranty) -> warranty: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+  [QUARANTINED] unitswap_warranty_reported_age_birth_year_to_age_years_9 (warranty) -> warranty: QUARANTINED (400 rows, 1 violation(s): unit_swap)
+
+quarantined 31 of 31 seeded person drift scenarios
+  changed_type: 10/10
+  renamed_column: 11/11
+  unit_swap: 10/10
+
+=== 20 clean person batches (false-hold check) ===
+clean batches falsely held: 0 / 20
+
+=== summary: stage 1 ===
+QUARANTINED 31 OF 31 SEEDED PERSON SCHEMA DRIFTS
+FALSE HOLDS: 0
+
+=== stage 2: held-field resolution + PII leak scan (full 200,000-record run) ===
+resolved 200,000 records into 87,945 predicted people in 31.67s (reusing run_person_resolution_benchmark.py's own pipeline and MATCH_THRESHOLD)
+built 87,945 held person records in 2.67s
+
+held-field coverage (fraction of clusters with at least one held value, and how many disagree):
+  person_name      with_value= 87,945  with_disagreement= 26,010
+  person_dob       with_value= 36,039  with_disagreement=  1,976
+  person_phone     with_value= 50,855  with_disagreement= 12,183
+
+=== PII leak scan ===
+held person records scanned: 87,945
+raw personal-identifier strings checked against: 138,613
+PII LEAKS FOUND: 0
+
+total wall time: 35.24s

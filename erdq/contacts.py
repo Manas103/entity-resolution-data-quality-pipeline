@@ -21,6 +21,7 @@ entities.py / sources.py consume.
 from __future__ import annotations
 
 import random
+import zlib
 from datetime import date, timedelta
 
 import pandas as pd
@@ -66,8 +67,11 @@ AS_OF = date(2026, 6, 15)
 
 def _row_seed(base_seed: int, key: str) -> int:
     # a stable, deterministic per-row seed derived from a string key
-    # (record_id or a scenario row key), independent of iteration order
-    return (base_seed * 1_000_003 + hash(key)) & 0xFFFFFFFF
+    # (record_id or a scenario row key), independent of iteration order.
+    # crc32, not the built-in hash(): str hashes are salted per process
+    # (PYTHONHASHSEED), so hash() gave every process different contacts.
+    # See DESIGN.md, "What building this found".
+    return (base_seed * 1_000_003 + zlib.crc32(key.encode("utf-8"))) & 0xFFFFFFFF
 
 
 def generate_contacts(records: pd.DataFrame, seed: int) -> pd.DataFrame:

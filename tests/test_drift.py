@@ -1,6 +1,6 @@
 """Every seeded schema-drift scenario must be caught; every clean batch
 must not be. This is the direct test of the "31 of 31 quarantined, 0
-clean batches falsely held" claim, run at test scale rather than the full
+clean batches falsely held" result, run at test scale rather than the full
 benchmark scale (the scenarios are already small, 400 rows each, so the
 benchmark script and this test run the identical check_batch logic over
 the identical scenario builders)."""

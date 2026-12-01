@@ -1,9 +1,9 @@
-"""Spare Parts Master Data Reconciliation and Duplicate Detection extension:
-full 60,000-record run. Generates the SAP-PM-shaped material master and its
+"""Material (spare-parts) master-data profile: full 60,000-record run.
+Generates the synthetic material master and its
 3 disagreeing source feeds, resolves them, measures inventory accuracy
 before/after, duplicate catch rate, obsolete-material catch rate, and held-
-field (zero-silent-merge) coverage. Prints every number this extension's
-README section reports.
+field (zero-silent-merge) coverage. Prints every number DESIGN.md reports
+for this profile.
 
 Usage:
     python scripts/run_spareparts_benchmark.py

@@ -73,7 +73,8 @@ def _mode_with_lineage(members: list[dict], raw_column: str, source_column: str)
     """Returns (chosen_value, [LineageRef...]) for the modal non-blank value
     of raw_column across members, normalized for comparison but reported
     as the winning member's original (unnormalized) value."""
-    non_blank = [m for m in members if m.get(raw_column) not in (None, "")]
+    # NaN (a blank in a pandas 3 string column or after parquet) is blank too
+    non_blank = [m for m in members if isinstance(m.get(raw_column), str) and m[raw_column] != ""]
     if not non_blank:
         return None, []
     keyed = Counter(normalize_name(str(m[raw_column])) if raw_column == "facility_name" else str(m[raw_column]).lower() for m in non_blank)
